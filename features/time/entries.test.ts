@@ -72,8 +72,9 @@ describe("createManualEntry", () => {
       endedAt: at("2026-09-23T13:00:00Z"),
     });
 
-    expect(result).toEqual({ ok: true });
-    expect(await db.prisma.timeEntry.findFirstOrThrow()).toMatchObject({ source: "MANUAL", description: "Reunión" });
+    const created = await db.prisma.timeEntry.findFirstOrThrow();
+    expect(result).toEqual({ ok: true, entryId: created.id });
+    expect(created).toMatchObject({ source: "MANUAL", description: "Reunión" });
   });
 
   it("refuses a block that overlaps another one", async () => {
@@ -103,7 +104,7 @@ describe("createManualEntry", () => {
         startedAt: at("2026-09-23T13:00:00Z"),
         endedAt: at("2026-09-23T14:00:00Z"),
       }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: true });
   });
 
   it("treats a running timer as occupying its time", async () => {
@@ -135,7 +136,7 @@ describe("createManualEntry", () => {
         startedAt: at("2026-09-23T12:00:00Z"),
         endedAt: at("2026-09-23T13:00:00Z"),
       }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: true });
   });
 
   it("refuses projects where the person only views", async () => {
@@ -366,7 +367,7 @@ describe("blocks on a shared task", () => {
         taskId,
         ...block,
       }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: true });
 
     expect(await db.prisma.timeEntry.findFirstOrThrow()).toMatchObject({ taskId });
   });

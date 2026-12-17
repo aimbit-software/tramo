@@ -5,12 +5,21 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 
 import { reconcileAccess } from "@/lib/access/onboarding";
+import { agentOAuth } from "@/lib/agent-oauth";
 import { prisma } from "@/lib/db";
 import { parseEmailList } from "@/lib/email";
+import { oauthStore } from "@/lib/oauth-store";
+
+/**
+ * Where AI agents reach the app over MCP (app/api/mcp/route.ts). Tokens are
+ * issued for this address alone, so it has to be the deployed one: it comes
+ * from BETTER_AUTH_URL, like every other URL Better Auth hands out.
+ */
+export const MCP_RESOURCE = `${(process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/+$/, "")}/api/mcp`;
 
 // BETTER_AUTH_SECRET and BETTER_AUTH_URL are read from the environment.
 export const auth = betterAuth({
-  database: prismaAdapter(prisma, { provider: "postgresql" }),
+  database: prismaAdapter(oauthStore(prisma), { provider: "postgresql" }),
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,
@@ -57,6 +66,10 @@ export const auth = betterAuth({
       },
     },
   },
-  // Must stay last: it's what lets a Server Action set the session cookie.
-  plugins: [nextCookies()],
+  plugins: [
+    // AI agents sign in as the person who lets them in (see lib/agent-oauth.ts).
+    ...agentOAuth(MCP_RESOURCE),
+    // Must stay last: it's what lets a Server Action set the session cookie.
+    nextCookies(),
+  ],
 });

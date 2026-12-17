@@ -15,9 +15,26 @@ export type HistoryFilters = {
   text: string;
   /** A team task. */
   task: string | null;
+  /** One of the projects on show. */
+  project: string | null;
+  /** Only the blocks marked as paid, or only the ones that aren't. */
+  paid: PaidFilter | null;
 };
 
-export const NO_FILTERS: HistoryFilters = { person: null, from: null, to: null, text: "", task: null };
+export type PaidFilter = "paid" | "unpaid";
+
+export const NO_FILTERS: HistoryFilters = {
+  person: null,
+  from: null,
+  to: null,
+  text: "",
+  task: null,
+  project: null,
+  paid: null,
+};
+
+// In the URL, paid reads as a plain answer.
+const PAID_PARAM = { yes: "paid", no: "unpaid" } as const satisfies Record<string, PaidFilter>;
 
 /** What's typed, as it's searched: one space between words and none around them. */
 export const tidySearch = (value: string) => value.replace(/\s+/g, " ").trim();
@@ -38,11 +55,15 @@ export function parseHistoryFilters(params: SearchParams): HistoryFilters {
     to: isRange ? to : null,
     text: tidySearch(param(params, "q") ?? "").slice(0, DESCRIPTION_MAX),
     task: idParam(params, "task"),
+    project: idParam(params, "project"),
+    paid: Object.hasOwn(PAID_PARAM, param(params, "paid") ?? "")
+      ? PAID_PARAM[param(params, "paid") as keyof typeof PAID_PARAM]
+      : null,
   };
 }
 
-export const hasFilters = ({ person, from, text, task }: HistoryFilters) =>
-  person !== null || from !== null || text !== "" || task !== null;
+export const hasFilters = ({ person, from, text, task, project, paid }: HistoryFilters) =>
+  person !== null || from !== null || text !== "" || task !== null || project !== null || paid !== null;
 
 /**
  * A view's place in the URL: the tab and the filters that are on. A page belongs
@@ -58,6 +79,8 @@ export function historyQuery(filters: HistoryFilters, page: PageRequest = {}): s
   }
   if (filters.text) params.set("q", filters.text);
   if (filters.task) params.set("task", filters.task);
+  if (filters.project) params.set("project", filters.project);
+  if (filters.paid) params.set("paid", filters.paid === "paid" ? "yes" : "no");
   if (page.after) params.set("after", page.after);
   if (page.before) params.set("before", page.before);
   return params.toString();

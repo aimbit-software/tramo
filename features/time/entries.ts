@@ -29,11 +29,17 @@ export type EntryResult =
       reason: "notFound" | "forbidden" | "cannotTrack" | "unknownTask" | "overlap" | "running" | "pausesTooLong";
     };
 
+/** A new block was logged: here is its id. */
+export type CreateEntryResult = { ok: true; entryId: string } | Extract<EntryResult, { ok: false }>;
+
 type Actor = { userId: string; isAdmin: boolean };
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 const ok: EntryResult = { ok: true };
-const fail = (reason: Extract<EntryResult, { ok: false }>["reason"]): EntryResult => ({ ok: false, reason });
+const fail = (reason: Extract<EntryResult, { ok: false }>["reason"]): Extract<EntryResult, { ok: false }> => ({
+  ok: false,
+  reason,
+});
 
 // Writes for one person run one at a time, so two tabs can't sneak two
 // overlapping blocks past the check at the same moment.
@@ -74,16 +80,16 @@ export async function createManualEntry(
     startedAt: Date;
     endedAt: Date;
   },
-): Promise<EntryResult> {
+): Promise<CreateEntryResult> {
   const taskId = input.taskId ?? null;
-  return db.$transaction(async (tx) => {
+  return db.$transaction(async (tx): Promise<CreateEntryResult> => {
     if (!(await tracks(tx, input.actor.userId, input.projectId, input.workspaceId))) return fail("cannotTrack");
     if (!(await taskInWorkspace(tx, taskId, input.workspaceId))) return fail("unknownTask");
 
     await lockPerson(tx, input.actor.userId);
     if (await overlaps(tx, input.actor.userId, input.startedAt, input.endedAt)) return fail("overlap");
 
-    await tx.timeEntry.create({
+    const created = await tx.timeEntry.create({
       data: {
         userId: input.actor.userId,
         projectId: input.projectId,
@@ -93,8 +99,9 @@ export async function createManualEntry(
         endedAt: input.endedAt,
         source: "MANUAL",
       },
+      select: { id: true },
     });
-    return ok;
+    return { ok: true, entryId: created.id };
   });
 }
 

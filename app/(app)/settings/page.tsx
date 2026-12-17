@@ -1,7 +1,9 @@
 import { getTranslations } from "next-intl/server";
 
+import { AgentSetup } from "@/features/agents/components/agent-setup";
 import { ThemeSwitcher } from "@/features/theme/components/theme-switcher";
 import { getStoredTheme } from "@/features/theme/queries";
+import { MCP_RESOURCE } from "@/lib/auth";
 import { requireMember } from "@/lib/dal";
 
 export default async function SettingsPage() {
@@ -17,6 +19,7 @@ export default async function SettingsPage() {
       <div data-tour="theme-picker">
         <ThemeSwitcher initial={theme} />
       </div>
+      <AgentSetup mcpUrl={MCP_RESOURCE} />
     </main>
   );
 }

@@ -50,7 +50,8 @@ const dayRange = z.object({
   personId: z.string().min(1).max(64).nullable(),
 });
 
-const makesARange = ({ from, to }: { from: string; to: string }) =>
+/** Days in order, a year at most: what any range of days to mark has to be. */
+export const makesARange = ({ from, to }: { from: string; to: string }) =>
   from <= to && isoDaysBetween(from, to) < MAX_RANGE_DAYS;
 
 /** The hours a range to mark covers: its days, in order and a year at most, in one project or all, of one person or the whole team. */

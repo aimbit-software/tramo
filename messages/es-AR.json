@@ -5,7 +5,10 @@
   },
   "common": {
     "cancel": "Cancelar",
-    "processing": "Procesando…"
+    "processing": "Procesando…",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar"
   },
   "nav": {
     "appName": "Tramo",
@@ -202,7 +205,8 @@
     "errors": {
       "cancelled": "Cancelaste el inicio de sesión con Google. Probá de nuevo cuando quieras.",
       "generic": "No se pudo iniciar sesión con Google. Probá de nuevo."
-    }
+    },
+    "forAgent": "Iniciá sesión para conectar tu agente de IA a Tramo."
   },
   "pending": {
     "pending": {
@@ -219,6 +223,23 @@
     },
     "requestAgain": "Pedir acceso",
     "signOut": "Cerrar sesión"
+  },
+  "consent": {
+    "title": "Conectar un agente",
+    "intro": "{client} quiere usar Tramo en tu nombre, con tu mismo acceso.",
+    "unknownClient": "Un agente de IA",
+    "can": "Va a poder:",
+    "abilities": {
+      "read": "Ver tus tramos y los de los proyectos en los que estás, con lo pagado y lo pendiente.",
+      "timer": "Iniciar y detener tu cronómetro, siempre después de preguntarte.",
+      "entries": "Cargar, editar y borrar tus tramos, y crear tareas de equipo.",
+      "paid": "Marcar tramos como pagados.",
+      "admin": "Como sos admin, también administrar proyectos, miembros e invitaciones."
+    },
+    "allow": "Permitir",
+    "deny": "Cancelar",
+    "noAccess": "Todavía no tenés acceso a un espacio de trabajo, así que el agente no podría hacer nada. Pedile a un admin que te apruebe.",
+    "failed": "No se pudo completar. Probá de nuevo."
   },
   "metrics": {
     "title": "Métricas",
@@ -509,6 +530,35 @@
   "settings": {
     "title": "Ajustes",
     "themeHint": "Elegí la paleta y el modo. El cambio se aplica al instante y queda guardado en tu cuenta, así te sigue en cualquier dispositivo."
+  },
+  "agents": {
+    "title": "Agentes de IA",
+    "hint": "Conectá Claude, Cursor u otro agente compatible con MCP para que registre tus horas mientras trabajás. La primera vez te pide iniciar sesión con Google y autorizarlo; después actúa con tu mismo acceso.",
+    "url": "Dirección del servidor MCP",
+    "setups": {
+      "claudeCode": {
+        "name": "Claude Code",
+        "how": "Ejecutalo en una terminal y después usá /mcp para iniciar sesión."
+      },
+      "claudeApp": {
+        "name": "Claude (web y escritorio)",
+        "how": "En Configuración → Conectores → Agregar conector personalizado, pegá esta dirección."
+      },
+      "cursor": {
+        "name": "Cursor",
+        "how": "Agregalo a ~/.cursor/mcp.json."
+      },
+      "vscode": {
+        "name": "VS Code",
+        "how": "Agregalo a .vscode/mcp.json."
+      }
+    },
+    "other": "Cualquier otro cliente MCP que admita servidores remotos por HTTP con OAuth se conecta con la misma dirección.",
+    "prompt": {
+      "title": "Instrucciones para tu agente",
+      "hint": "Pegalas en las instrucciones de tu agente (por ejemplo, en CLAUDE.md) para que registre tus horas por su cuenta.",
+      "text": "Registrá mis horas de trabajo en Tramo con su servidor MCP. Al empezar, llamá a whoami para ver mis proyectos y si hay un cronómetro corriendo. Cuando empiece a trabajar en algo, preguntame antes de iniciar el cronómetro y decime el proyecto, la tarea de equipo (si corresponde) y la descripción que vas a usar. Cuando termine, preguntame antes de detenerlo y decime cuánto tiempo corrió. Nunca inicies ni detengas el cronómetro sin mi confirmación. Si trabajé en algo sin cronómetro, ofrecé cargarlo con log_time."
+    }
   },
   "theme": {
     "palette": "Paleta",
