@@ -34,11 +34,17 @@ function historyWhere(projectIds: string[], filters: HistoryFilters, timeZone: s
   const text = key
     ? Prisma.sql`AND lower(translate(e.description, ${ACCENTED}, ${PLAIN})) LIKE ${`%${key.replace(/[\\%_]/g, "\\$&")}%`} ESCAPE '\\'`
     : Prisma.empty;
+  const paid = {
+    paid: Prisma.sql`AND e."paidAt" IS NOT NULL`,
+    unpaid: Prisma.sql`AND e."paidAt" IS NULL`,
+  };
 
   return Prisma.sql`e."projectId" = ANY(${projectIds})
     AND e."endedAt" IS NOT NULL
     ${filters.person ? Prisma.sql`AND e."userId" = ${filters.person}` : Prisma.empty}
     ${filters.task ? Prisma.sql`AND e."taskId" = ${filters.task}` : Prisma.empty}
+    ${filters.project ? Prisma.sql`AND e."projectId" = ${filters.project}` : Prisma.empty}
+    ${filters.paid ? paid[filters.paid] : Prisma.empty}
     ${days}
     ${text}`;
 }
@@ -147,6 +153,8 @@ export async function loadHistory(
     ...asked,
     person: people.some((person) => person.id === asked.person) ? asked.person : null,
     task: input.tasks.some((task) => task.id === asked.task) ? asked.task : null,
+    // Only a project on show: the filter narrows what's visible, never reaches past it.
+    project: projectIds.includes(asked.project ?? "") ? asked.project : null,
   };
   const where = historyWhere(projectIds, filters, input.timeZone);
 

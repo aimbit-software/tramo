@@ -209,6 +209,27 @@ describe("filtering", () => {
     expect(await descriptions({ q: "_" })).toEqual(["subió 100% el_total"]);
   });
 
+  it("goes by project, among the ones on show", async () => {
+    await block("2026-09-13T12:00:00Z", "2026-09-13T13:00:00Z", { description: "app", userId: carla, projectId: app });
+
+    expect((await load({ project: app }, { isAdmin: true }))?.entries.map((entry) => entry.description)).toEqual([
+      "app",
+    ]);
+    // Ana doesn't see App: the filter is dropped rather than reaching it.
+    expect((await load({ project: app }))?.filters.project).toBeNull();
+    expect(await descriptions({ project: app })).toHaveLength(3);
+  });
+
+  it("goes by paid or not", async () => {
+    await db.prisma.timeEntry.updateMany({
+      where: { description: "Landing" },
+      data: { paidAt: at("2026-09-20T12:00:00Z"), paidById: ana },
+    });
+
+    expect(await descriptions({ paid: "yes" })).toEqual(["Landing"]);
+    expect(await descriptions({ paid: "no" })).toEqual(["reunion con Beto", "Reunión de equipo"]);
+  });
+
   it("combines every filter", async () => {
     await block("2026-09-14T12:00:00Z", "2026-09-14T13:00:00Z", { description: "reunion tarde", userId: beto });
 
