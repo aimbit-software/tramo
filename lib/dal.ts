@@ -4,9 +4,11 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
+import { loadAgentAccess } from "@/lib/access/agent";
 import { accessStatus, isAdmin, projectPersona } from "@/lib/access/permissions";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import type { AgentContext } from "@/lib/mcp/agent";
 
 /**
  * The data access layer: the ONLY place the app reads a session or decides
@@ -68,6 +70,17 @@ export async function requireMember() {
     workspace: access.member.workspace,
     isAdmin: isAdmin(access.member),
   };
+}
+
+/**
+ * For an AI agent's request (app/api/mcp/route.ts): whoever its access token
+ * names, with their workspace and role read from the database, like getAccess,
+ * so removing someone or changing their role reaches their agents on the next
+ * call. Null for anyone who isn't an active member: their agent can do nothing.
+ */
+export async function getAgentContext(userId: string): Promise<AgentContext | null> {
+  const access = await loadAgentAccess(prisma, userId);
+  return access && { ...access, db: prisma, now: () => new Date() };
 }
 
 /** For admin pages: anyone else gets a 404, so the area doesn't admit it exists. */

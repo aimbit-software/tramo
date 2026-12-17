@@ -7,9 +7,13 @@ import { signInErrorKey } from "@/features/auth/errors";
 import { getSession } from "@/lib/dal";
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
-  if (await getSession()) redirect("/");
+  const [t, params] = await Promise.all([getTranslations("signIn"), searchParams]);
+  const { error } = params;
+  // An AI agent asking for access sends its person here with a signed query;
+  // signing in carries it on to /consent (see lib/auth.ts), even with a session.
+  const forAgent = typeof params.client_id === "string" && typeof params.sig === "string";
+  if (!forAgent && (await getSession())) redirect("/");
 
-  const [t, { error }] = await Promise.all([getTranslations("signIn"), searchParams]);
   const errorKey = signInErrorKey(typeof error === "string" ? error : undefined);
 
   return (
@@ -18,7 +22,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         <h1>
           <Logo name={t("title")} size="lg" />
         </h1>
-        <p className="text-sm text-ink-muted">{t("subtitle")}</p>
+        <p className="text-sm text-ink-muted">{forAgent ? t("forAgent") : t("subtitle")}</p>
       </header>
 
       <section className="panel grain flex flex-col gap-4 p-5">
