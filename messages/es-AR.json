@@ -226,16 +226,18 @@
   },
   "consent": {
     "title": "Conectar un agente",
-    "intro": "{client} quiere usar Tramo en tu nombre, con tu mismo acceso.",
+    "intro": "<b>{client}</b> quiere usar Tramo en tu nombre.",
     "unknownClient": "Un agente de IA",
-    "can": "Va a poder:",
+    "account": "Tu cuenta",
+    "can": "Va a poder",
     "abilities": {
-      "read": "Ver tus tramos y los de los proyectos en los que estás, con lo pagado y lo pendiente.",
-      "timer": "Iniciar y detener tu cronómetro, siempre después de preguntarte.",
-      "entries": "Cargar, editar y borrar tus tramos, y crear tareas de equipo.",
+      "read": "Ver los tramos de tus proyectos, pagados o pendientes.",
+      "timer": "Iniciar y detener tu cronómetro, preguntándote antes.",
+      "entries": "Cargar y editar tus tramos, y crear tareas de equipo.",
       "paid": "Marcar tramos como pagados.",
-      "admin": "Como sos admin, también administrar proyectos, miembros e invitaciones."
+      "admin": "Administrar proyectos y miembros, porque sos admin."
     },
+    "note": "Usa tus permisos, nunca tu contraseña. Si tu acceso cambia, el suyo también.",
     "allow": "Permitir",
     "deny": "Cancelar",
     "noAccess": "Todavía no tenés acceso a un espacio de trabajo, así que el agente no podría hacer nada. Pedile a un admin que te apruebe.",
