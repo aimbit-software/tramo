@@ -535,7 +535,7 @@
   },
   "agents": {
     "title": "Agentes de IA",
-    "hint": "Conectá Claude, Cursor u otro agente compatible con MCP para que registre tus horas mientras trabajás. La primera vez te pide iniciar sesión con Google y autorizarlo; después actúa con tu mismo acceso.",
+    "hint": "Conectá Claude, Codex, Gemini, Cursor u otro agente compatible con MCP para que registre tus horas mientras trabajás. La primera vez te pide iniciar sesión con Google y autorizarlo; después actúa con tu mismo acceso.",
     "url": "Dirección del servidor MCP",
     "setups": {
       "claudeCode": {
@@ -545,6 +545,18 @@
       "claudeApp": {
         "name": "Claude (web y escritorio)",
         "how": "En Configuración → Conectores → Agregar conector personalizado, pegá esta dirección."
+      },
+      "codex": {
+        "name": "Codex",
+        "how": "Ejecutalo en una terminal y después usá codex mcp login tramo para iniciar sesión. Vale para la CLI, la extensión del editor y la app de escritorio."
+      },
+      "gemini": {
+        "name": "Gemini CLI",
+        "how": "Ejecutalo en una terminal y después, dentro de Gemini CLI, usá /mcp auth tramo para iniciar sesión."
+      },
+      "antigravity": {
+        "name": "Antigravity",
+        "how": "Agregalo a ~/.gemini/config/mcp_config.json, o en la terminal usá agy mcp add tramo con la dirección de arriba. La primera vez te pide iniciar sesión."
       },
       "cursor": {
         "name": "Cursor",
@@ -557,10 +569,13 @@
     },
     "other": "Cualquier otro cliente MCP que admita servidores remotos por HTTP con OAuth se conecta con la misma dirección.",
     "prompt": {
-      "title": "Instrucciones para tu agente",
-      "hint": "Pegalas en las instrucciones de tu agente (por ejemplo, en CLAUDE.md) para que registre tus horas por su cuenta.",
-      "text": "Registrá mis horas de trabajo en Tramo con su servidor MCP. Al empezar, llamá a whoami para ver mis proyectos y si hay un cronómetro corriendo. Cuando empiece a trabajar en algo, preguntame antes de iniciar el cronómetro y decime el proyecto, la tarea de equipo (si corresponde) y la descripción que vas a usar. Cuando termine, preguntame antes de detenerlo y decime cuánto tiempo corrió. Nunca inicies ni detengas el cronómetro sin mi confirmación. Si trabajé en algo sin cronómetro, ofrecé cargarlo con log_time."
-    }
+      "title": "Prompt para tu agente",
+      "hint": "La forma más rápida: pegáselo a cualquier agente que todavía no tenga Tramo. Se agrega el servidor a sí mismo y te guía para iniciar sesión.",
+      "text": "Conectate a Tramo, mi registro de horas, como servidor MCP remoto.\nDirección: {url}\nUsa Streamable HTTP con OAuth: no hacen falta claves ni tokens.\n\n1. Agregalo a tu propia configuración de MCP con el nombre tramo. Según qué cliente seas:\n{clients}\nSi sos otro cliente, agregalo como servidor MCP remoto por HTTP con esa dirección. Si no podés editar tu configuración, decime exactamente qué tengo que hacer.\n2. Guiame para iniciar sesión: entro con mi cuenta de Google y autorizo el acceso en Tramo. Si tenés que reiniciarte para ver las herramientas nuevas, avisame.\n3. Ya conectado, llamá a whoami y contame con qué cuenta y en qué espacio de trabajo quedaste.\n\nDesde ese momento seguí las instrucciones del servidor: preguntame siempre antes de iniciar o detener el cronómetro.",
+      "line": "- {name}: {setup}",
+      "lineLogin": "- {name}: {setup} (para iniciar sesión: {login})"
+    },
+    "manual": "O configuralo a mano"
   },
   "theme": {
     "palette": "Paleta",

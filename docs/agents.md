@@ -1,13 +1,14 @@
 # Connect an AI agent to Tramo
 
-Tramo runs an MCP server, so an AI agent (Claude Code, Claude, Cursor, VS Code, any MCP client) can track your time while you work. It signs in as you, through Google, and gets exactly your access: what you can see and change in the app, it can, and nothing else.
+Tramo runs an MCP server, so an AI agent (Claude Code, Claude, Codex, Gemini CLI, Antigravity, Cursor, VS Code, any MCP client) can track your time while you work. It signs in as you, through Google, and gets exactly your access: what you can see and change in the app, it can, and nothing else.
 
 ## Quick path
 
-1. Copy the server address from **Settings → Agentes de IA**: `https://<your Tramo>/api/mcp`.
-2. Add it to your agent (see [the table below](#per-client-setup)).
-3. The first call opens a browser: sign in with Google and approve the agent on Tramo's consent screen.
-4. Paste [the instructions](#instructions-for-your-agent) into your agent so it tracks on its own.
+1. In **Settings → Agentes de IA**, copy [the prompt](#let-your-agent-set-itself-up) and paste it to your agent. It adds Tramo to its own MCP config.
+2. Sign in when it tells you to: a browser opens, you sign in with Google and approve the agent on Tramo's consent screen.
+3. That's it. The server tells the agent how to track: it asks you before it starts or stops the timer.
+
+To set it up by hand instead, see [the table below](#per-client-setup).
 
 ## Per-client setup
 
@@ -15,17 +16,28 @@ Tramo runs an MCP server, so an AI agent (Claude Code, Claude, Cursor, VS Code, 
 | --- | --- |
 | Claude Code | `claude mcp add --transport http tramo https://<your Tramo>/api/mcp`, then `/mcp` to sign in |
 | Claude (web and desktop) | Settings → Connectors → Add custom connector, paste the address |
+| Codex (CLI, IDE extension, desktop app) | `codex mcp add tramo --url https://<your Tramo>/api/mcp`, then `codex mcp login tramo` to sign in |
+| Gemini CLI | `gemini mcp add --transport http --scope user tramo https://<your Tramo>/api/mcp`, then `/mcp auth tramo` inside Gemini CLI |
+| Antigravity | In `~/.gemini/config/mcp_config.json`: `{ "mcpServers": { "tramo": { "serverUrl": "https://<your Tramo>/api/mcp" } } }`, or `agy mcp add tramo https://<your Tramo>/api/mcp`. It signs in through a client ID metadata document and calls back to `https://antigravity.google/oauth-callback` |
 | Cursor | In `~/.cursor/mcp.json`: `{ "mcpServers": { "tramo": { "url": "https://<your Tramo>/api/mcp" } } }` |
 | VS Code | In `.vscode/mcp.json`: `{ "servers": { "tramo": { "type": "http", "url": "https://<your Tramo>/api/mcp" } } }` |
 | Anything else | Any client that speaks MCP over HTTP with OAuth: give it the address |
 
 Settings shows the same snippets with your address filled in, each with a copy button.
 
-## Instructions for your agent
+## Let your agent set itself up
 
-Settings has these in Spanish, ready to copy. Paste them where your agent reads standing instructions (for Claude Code, `CLAUDE.md`):
+Settings has a prompt, in Spanish, for any agent that doesn't have Tramo yet. It carries your server address and, for each client above, the command or config that adds it and the command that signs in. In English it reads:
 
-> Track my working hours in Tramo through its MCP server. When we start, call whoami to see my projects and whether a timer is running. When I start working on something, ask me before starting the timer, telling me the project, the team task (if any) and the description you'll use. When I finish, ask me before stopping it, telling me how long it ran. Never start or stop the timer without my confirmation. If I worked on something without the timer, offer to log it with log_time.
+> Connect to Tramo, my time tracker, as a remote MCP server. Address: `https://<your Tramo>/api/mcp`. It uses Streamable HTTP with OAuth: no keys or tokens needed.
+>
+> 1. Add it to your own MCP config, named `tramo`. Depending on which client you are: *(one line per client, as in the table above)*. If you're another client, add it as a remote MCP server over HTTP at that address. If you can't edit your config, tell me exactly what to do.
+> 2. Walk me through signing in: I sign in with my Google account and approve the access on Tramo. If you need a restart to see the new tools, tell me.
+> 3. Once connected, call `whoami` and tell me which account and workspace you're on.
+>
+> From then on, follow the server's instructions: always ask me before starting or stopping the timer.
+
+The lines per client come from `selfSetups` in `features/agents/setup.ts`, the same source as the snippets.
 
 ## What the agent can do
 
