@@ -87,19 +87,20 @@ export const setRangePaidTool = agentTool({
 
 const PAID_REFUSALS: Record<Extract<PaidResult, { ok: false }>["reason"], string> = {
   notFound: "There's no such block in this workspace. Call list_entries to find it.",
-  forbidden: "That block is someone else's: people mark their own blocks, and admins mark ranges with set_paid_range.",
+  forbidden: "That block is someone else's: people mark their own blocks, and only admins mark other people's.",
   running: "That block is the open timer: it can be marked once it's finished.",
 };
 
 export const setEntryPaidTool = agentTool({
   name: "set_entry_paid",
   title: "Mark a block as paid",
-  description: "Marks one of the person's own finished blocks as paid, or takes the mark off.",
+  description:
+    "Marks a finished block as paid, or takes the mark off. People mark their own blocks; admins mark anyone's.",
   effect: "write",
   input: z.object({ entryId: id, paid: z.boolean() }),
   run: async (context, { entryId, paid }) => {
     const result = await setEntryPaid(context.db, {
-      userId: context.userId,
+      actor: { userId: context.userId, isAdmin: context.isAdmin },
       workspaceId: context.workspaceId,
       entryId,
       paid,
