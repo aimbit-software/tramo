@@ -29,7 +29,7 @@ function markedKeys(): Set<string> {
 }
 
 describe("tourSteps", () => {
-  it("walks a tracker from the timer and the team's tasks to their week, metrics and settings", () => {
+  it("walks a tracker from the timer and the team's tasks to the metrics and settings", () => {
     expect(ids({ persona: "tracker", isAdmin: false })).toEqual([
       "welcome",
       "timer",
@@ -37,12 +37,10 @@ describe("tourSteps", () => {
       "popOut",
       "recent",
       "history",
-      "weekAdd",
-      "weekPaid",
-      "weekTeam",
       "metrics",
       "metricsDates",
       "metricsPaid",
+      "metricsCalendar",
       "settings",
       "help",
     ]);
@@ -56,12 +54,10 @@ describe("tourSteps", () => {
       "popOut",
       "recent",
       "history",
-      "weekAdd",
-      "weekPaid",
-      "weekTeam",
       "metrics",
       "metricsDates",
       "metricsPaid",
+      "metricsCalendar",
       "invite",
       "board",
       "settings",
@@ -74,9 +70,9 @@ describe("tourSteps", () => {
       "welcomeObserver",
       "observerHome",
       "historyObserver",
-      "teamWeek",
       "metrics",
       "metricsDates",
+      "metricsCalendar",
       "settings",
       "help",
     ]);
@@ -91,6 +87,7 @@ describe("tourSteps", () => {
       "metrics",
       "metricsDates",
       "metricsPaid",
+      "metricsCalendar",
       "settings",
       "help",
     ]);
@@ -106,19 +103,21 @@ describe("tourSteps", () => {
     }
   });
 
-  it("shows how to mark hours as paid in the person's own week", () => {
-    const steps = tourSteps({ persona: "tracker", isAdmin: false });
+  it("shows the month calendar to everyone who sees the metrics, on its card", () => {
+    for (const who of EVERYONE) {
+      const steps = tourSteps(who);
+      if (!steps.some((step) => step.id === "metrics")) continue;
 
-    expect(steps.find((step) => step.id === "weekPaid")).toEqual({
-      id: "weekPaid",
-      path: "/week",
-      targets: ["week-day-paid"],
-    });
+      expect(steps.find((step) => step.id === "metricsCalendar")).toEqual({
+        id: "metricsCalendar",
+        path: "/metrics",
+        targets: ["metrics-calendar"],
+      });
+    }
   });
 
-  it("doesn't show it to people who don't log hours", () => {
-    expect(ids({ persona: "observer", isAdmin: false })).not.toContain("weekPaid");
-    expect(ids({ persona: "unassigned", isAdmin: true })).not.toContain("weekPaid");
+  it("never sends anyone to the week page, which is gone", () => {
+    for (const who of EVERYONE) expect(tourSteps(who).map((step) => step.path)).not.toContain("/week");
   });
 
   it("shows how to mark a range as paid to whoever can, right after the days", () => {

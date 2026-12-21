@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // Type-checks every `href` against the real route tree.
   typedRoutes: true,
   devIndicators: { position: "bottom-right" },
+  // The week page is gone: its days live in the metrics calendar now. Old
+  // links and bookmarks land there instead of on a 404.
+  redirects: async () => [{ source: "/week", destination: "/metrics", permanent: false }],
   experimental: {
     // `next build` starts one worker per CPU minus one, and on machines with
     // little free memory they crash while collecting page data. Two are enough

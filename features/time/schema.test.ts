@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   entryFormSchema,
   entryFromForm,
-  paidDaySchema,
   paidEntrySchema,
   paidRangeSchema,
   setPaidRangeSchema,
@@ -55,17 +54,6 @@ describe("paidEntrySchema", () => {
   });
 });
 
-describe("paidDaySchema", () => {
-  it("takes a calendar day and whether it's paid", () => {
-    expect(paidDaySchema.parse({ day: "2026-09-23", paid: true })).toEqual({ day: "2026-09-23", paid: true });
-  });
-
-  it("refuses what isn't a real day", () => {
-    for (const day of ["2026-02-30", "23/09/2026", "", 20260923]) {
-      expect(paidDaySchema.safeParse({ day, paid: true }).success, String(day)).toBe(false);
-    }
-  });
-});
 
 describe("paidRangeSchema", () => {
   const range = { from: "2026-09-01", to: "2026-09-30", projectId: null, personId: null };

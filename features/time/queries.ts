@@ -1,7 +1,6 @@
 import "server-only";
 
 import { loadHistory } from "@/features/time/history";
-import { unpaidMinutes } from "@/features/time/paid-status";
 import { listTasks } from "@/features/time/tasks";
 import { listTeamEntries } from "@/features/time/team";
 import { recentDescriptions } from "@/features/time/timer";
@@ -84,43 +83,6 @@ export async function getTimerPageData(userId: string, workspaceId: string) {
 }
 
 export type TimerPageData = Awaited<ReturnType<typeof getTimerPageData>>;
-
-/** One person's week: the blocks, their totals per project and day, and the entry form data. */
-export async function getWeekData(
-  userId: string,
-  workspaceId: string,
-  weekParam: string | string[] | undefined,
-  timeZone: string,
-) {
-  const now = new Date();
-  const week = resolveWeek(weekParam, timeZone, now);
-  const range = weekRange(week, timeZone);
-
-  const [form, entries] = await Promise.all([
-    getEntryFormData(userId, workspaceId),
-    prisma.timeEntry.findMany({
-      where: { userId, project: { workspaceId }, startedAt: { gte: range.start, lt: range.end } },
-      orderBy: { startedAt: "asc" },
-      select: ENTRY_SELECT,
-    }),
-  ]);
-
-  const projectsById = new Map(entries.map((entry) => [entry.projectId, entry.project]));
-
-  return {
-    ...form,
-    week,
-    range,
-    today: zonedDateKey(now, timeZone),
-    currentWeek: resolveWeek(undefined, timeZone, now),
-    entries,
-    buckets: bucketWeek(entries, range.days, timeZone, now),
-    unpaid: unpaidMinutes(entries, now),
-    weekProjects: [...projectsById].map(([id, project]) => ({ id, ...project })),
-  };
-}
-
-export type WeekData = Awaited<ReturnType<typeof getWeekData>>;
 
 /**
  * The team's week: every block in the projects this person can see, logged by

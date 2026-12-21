@@ -98,25 +98,6 @@ export async function setRangePaid(
   return { count };
 }
 
-/** Marks a person's own finished blocks of one day: the range of a single day. */
-export async function setDayPaid(
-  db: PrismaClient,
-  input: { userId: string; workspaceId: string; day: string; timeZone: string; paid: boolean; now: Date },
-): Promise<PaidResult> {
-  await setRangePaid(db, {
-    actor: { userId: input.userId, isAdmin: false },
-    workspaceId: input.workspaceId,
-    from: input.day,
-    to: input.day,
-    timeZone: input.timeZone,
-    projectId: null,
-    personId: null,
-    paid: input.paid,
-    now: input.now,
-  });
-  return { ok: true };
-}
-
 export type PaidRangePreview = { unpaidCount: number; unpaidMinutes: number; paidCount: number };
 
 /** What marking a range would touch, before doing it: the same blocks as `setRangePaid`, in one query. */
