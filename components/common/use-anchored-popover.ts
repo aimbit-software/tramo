@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
-import { placeNextTo } from "@/lib/placement";
+import { placeBeside, placeNextTo } from "@/lib/placement";
 
 type AnchoredPopover = {
   open: boolean;
@@ -12,6 +12,8 @@ type AnchoredPopover = {
   matchWidth?: boolean;
   /** Space between the anchor and the panel, in pixels. */
   gap?: number;
+  /** Below the anchor, like a list; or beside it, like a cell's details in a grid. */
+  side?: "below" | "beside";
 };
 
 /**
@@ -25,7 +27,13 @@ type AnchoredPopover = {
  * popovers leave opening, closing, Escape and outside clicks to the
  * component, so Escape in a panel never closes the dialog it lives in.
  */
-export function useAnchoredPopover<T extends HTMLElement>({ open, anchor, matchWidth = false, gap = 8 }: AnchoredPopover) {
+export function useAnchoredPopover<T extends HTMLElement>({
+  open,
+  anchor,
+  matchWidth = false,
+  gap = 8,
+  side = "below",
+}: AnchoredPopover) {
   const panel = useRef<T>(null);
 
   useLayoutEffect(() => {
@@ -37,7 +45,8 @@ export function useAnchoredPopover<T extends HTMLElement>({ open, anchor, matchW
       if (!box || !element) return;
       if (matchWidth) element.style.minWidth = `${box.width}px`;
       const size = element.getBoundingClientRect();
-      const { top, left } = placeNextTo(box, size, { width: window.innerWidth, height: window.innerHeight }, gap);
+      const position = side === "beside" ? placeBeside : placeNextTo;
+      const { top, left } = position(box, size, { width: window.innerWidth, height: window.innerHeight }, gap);
       element.style.top = `${top}px`;
       element.style.left = `${left}px`;
     }
@@ -51,7 +60,7 @@ export function useAnchoredPopover<T extends HTMLElement>({ open, anchor, matchW
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, anchor, matchWidth, gap]);
+  }, [open, anchor, matchWidth, gap, side]);
 
   return panel;
 }

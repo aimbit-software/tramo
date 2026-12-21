@@ -276,7 +276,13 @@
         "all": "Todos",
         "paid": "Pagados",
         "unpaid": "Sin pagar"
-      }
+      },
+      "open": "Filtros",
+      "title": "Filtros",
+      "active": "{count, plural, one {# filtro activo} other {# filtros activos}}",
+      "clear": "Limpiar filtros",
+      "cancel": "Cancelar",
+      "apply": "Aplicar filtros"
     },
     "chart": {
       "total": "Total",
@@ -323,11 +329,14 @@
       "unpaid": "Sin pagar",
       "paidOne": "Pagado",
       "unpaidOne": "Sin pagar",
-      "pickDay": "Elegí un día para ver sus tramos.",
       "dayTotal": "{hours} h · {blocks, plural, one {# tramo} other {# tramos}} · {paid} h pagadas",
       "empty": "No hay tramos este día.",
       "noDetail": "Sin detalle",
-      "running": "ahora"
+      "running": "ahora",
+      "close": "Cerrar",
+      "add": "Agregar tramo",
+      "hint": "Tocá un día para ver sus tramos.",
+      "hintAdd": "Tocá un día para ver sus tramos; con doble clic cargás uno."
     }
   },
   "observer": {
@@ -655,11 +664,11 @@
       },
       "metrics": {
         "title": "Métricas",
-        "body": "Horas por persona, por proyecto y por tarea. Cambiá el período o filtrá por proyecto acá arriba."
+        "body": "Horas por persona, por proyecto y por tarea. Debajo del título ves qué estás mirando: los días, el proyecto y la persona."
       },
       "metricsDates": {
-        "title": "El rango que quieras",
-        "body": "Abrí el calendario y marcá el primer y el último día: todo lo de abajo se arma para ese rango. Los botones de al lado son atajos para las últimas semanas."
+        "title": "Filtros",
+        "body": "El período (o los días exactos), el proyecto, la persona y si ves lo pagado o lo pendiente. Elegí lo que quieras y tocá Aplicar: el número dice cuántos filtros hay activos."
       },
       "metricsPaid": {
         "title": "Marcá un período de una vez",
@@ -667,7 +676,7 @@
       },
       "metricsCalendar": {
         "title": "Día por día",
-        "body": "El mes pasado y este, con las horas de cada día y cuánto está pagado. Tocá un día para ver sus tramos: quién, en qué proyecto y a qué hora. Arriba podés filtrar por persona y por pagados o sin pagar."
+        "body": "El mes pasado y este, día por día: las horas, cuánto está pagado y quién trabajó. Tocá un día para ver sus tramos; con doble clic cargás uno en ese día."
       },
       "invite": {
         "title": "Sumá gente",

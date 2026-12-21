@@ -65,5 +65,25 @@ export function switchProject(
 ): MetricsView {
   if (view.period.explicit) return { ...view, project };
   const key = (project && defaults[project]) || DEFAULT_METRIC_RANGE;
-  return { period: { ...view.period, key }, project };
+  return { ...view, period: { ...view.period, key }, project };
+}
+
+/**
+ * How many filters narrow the view: a period the viewer picked, a project, a
+ * person and a paid filter. The calendar's month isn't one: its own arrows
+ * move it.
+ */
+export function activeFilterCount({ period, project, person, paid }: MetricsView): number {
+  return [period.explicit, project, person, paid].filter(Boolean).length;
+}
+
+/** The view with no filter on: the default period, every project, everyone and every block. */
+export function clearFilters(view: MetricsView): MetricsView {
+  return {
+    period: { ...view.period, key: DEFAULT_METRIC_RANGE, explicit: false },
+    project: null,
+    person: null,
+    paid: null,
+    month: view.month,
+  };
 }

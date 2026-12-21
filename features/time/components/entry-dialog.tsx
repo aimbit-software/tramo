@@ -39,6 +39,8 @@ type EntryDialogProps = {
   onClose: () => void;
   /** Without an entry the dialog adds a new block. */
   entry?: EditableEntry;
+  /** The day a new block starts on (ISO): today unless a calendar picked another. */
+  day?: string;
   projects: EntryDialogProject[];
   /** The workspace's shared tasks. */
   tasks: SharedTask[];
@@ -46,7 +48,12 @@ type EntryDialogProps = {
   timeZone: string;
 };
 
-function initialValues(entry: EditableEntry | undefined, projects: EntryDialogProject[], timeZone: string) {
+function initialValues(
+  entry: EditableEntry | undefined,
+  projects: EntryDialogProject[],
+  timeZone: string,
+  day: string | undefined,
+) {
   if (!entry) {
     const now = new Date();
     const block = defaultBlock(zonedMinutesOfDay(now, timeZone));
@@ -54,7 +61,7 @@ function initialValues(entry: EditableEntry | undefined, projects: EntryDialogPr
       projectId: projects[0]?.id ?? "",
       taskId: "",
       description: "",
-      date: zonedDateKey(now, timeZone),
+      date: day ?? zonedDateKey(now, timeZone),
       start: toClock(block.start),
       end: toClock(block.end),
     };
@@ -98,9 +105,9 @@ export function EntryDialog(props: EntryDialogProps) {
   );
 }
 
-function EntryForm({ onClose, entry, projects, tasks, suggestions, timeZone }: EntryDialogProps) {
+function EntryForm({ onClose, entry, day, projects, tasks, suggestions, timeZone }: EntryDialogProps) {
   const t = useTranslations("entries");
-  const [initial] = useState(() => initialValues(entry, projects, timeZone));
+  const [initial] = useState(() => initialValues(entry, projects, timeZone, day));
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();

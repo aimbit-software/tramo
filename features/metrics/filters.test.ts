@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { metricsQuery, paidFilterOf, switchProject, type MetricsView } from "@/features/metrics/filters";
+import {
+  activeFilterCount,
+  clearFilters,
+  metricsQuery,
+  paidFilterOf,
+  switchProject,
+  type MetricsView,
+} from "@/features/metrics/filters";
 
 const days = { from: "2026-09-01", to: "2026-09-30" };
 const view = (key: MetricsView["period"]["key"], explicit: boolean, project: string | null = null): MetricsView => ({
@@ -54,8 +61,50 @@ describe("switchProject", () => {
     expect(switchProject(filtered, "p1", defaults)).toEqual({ ...filtered, project: "p1" });
   });
 
+  it("keeps them too when the new project brings its own period", () => {
+    const filtered = { ...view("4w", false), person: "u1", paid: "unpaid" as const, month: "2026-10" };
+    expect(switchProject(filtered, "p1", defaults)).toEqual({
+      ...filtered,
+      period: { ...filtered.period, key: "week" },
+      project: "p1",
+    });
+  });
+
   it("falls back to four weeks for a project it doesn't know", () => {
     expect(switchProject(view("week", false, "p1"), "p9", defaults)).toEqual(view("4w", false, "p9"));
+  });
+});
+
+describe("activeFilterCount", () => {
+  it("is zero for the view the page opens with", () => {
+    expect(activeFilterCount(view("4w", false))).toBe(0);
+  });
+
+  it("counts a picked period, a project, a person and a paid filter", () => {
+    expect(activeFilterCount({ ...view("12w", true, "p1"), person: "u1", paid: "paid" })).toBe(4);
+    expect(activeFilterCount(view("custom", true))).toBe(1);
+  });
+
+  it("leaves the calendar's month out: the calendar's arrows move it, not the filters", () => {
+    expect(activeFilterCount({ ...view("4w", false), month: "2026-10" })).toBe(0);
+  });
+});
+
+describe("clearFilters", () => {
+  it("goes back to the default period, every project, everyone and every block", () => {
+    const filtered = { ...view("custom", true, "p1"), person: "u1", paid: "paid" as const };
+
+    expect(clearFilters(filtered)).toEqual({
+      period: { key: "4w", ...days, explicit: false },
+      project: null,
+      person: null,
+      paid: null,
+      month: undefined,
+    });
+  });
+
+  it("keeps the calendar on the months it shows", () => {
+    expect(clearFilters({ ...view("12w", true), month: "2026-10" }).month).toBe("2026-10");
   });
 });
 
