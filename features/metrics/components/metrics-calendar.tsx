@@ -4,13 +4,24 @@ import { ChevronLeft, ChevronRight, CircleDollarSign, Plus, X } from "lucide-rea
 import type { Route } from "next";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 
 import { Avatar } from "@/components/common/avatar";
 import { useDayAction } from "@/components/common/day-action";
 import { useAnchoredPopover } from "@/components/common/use-anchored-popover";
 import {
   calendarKeyTarget,
+  canMarkPaid,
   monthDays,
   weekRows,
   type CalendarBlock,
@@ -19,7 +30,12 @@ import {
 } from "@/features/metrics/calendar";
 import { weekdayNames } from "@/lib/dates";
 import { formatHours } from "@/lib/duration";
+import type { ActionResult } from "@/lib/form";
 import { zonedInstant } from "@/lib/zoned";
+
+type Viewer = { id: string; isAdmin: boolean };
+/** Marks a block as paid, or takes the mark off: a Server Action the page hands in. */
+type MarkPaid = (entryId: string, paid: boolean) => Promise<ActionResult>;
 
 type MetricsCalendarProps = {
   months: [Month, Month];
@@ -34,6 +50,9 @@ type MetricsCalendarProps = {
   team: boolean;
   previousHref: Route;
   nextHref: Route | null;
+  /** Who's looking: their own blocks, or anyone's for an admin, can be marked as paid from a day. */
+  viewer: Viewer;
+  markPaid: MarkPaid;
 };
 
 const NAV_BUTTON =
@@ -43,7 +62,8 @@ const NAV_BUTTON =
  * Two months of work, day by day: how much was tracked each day, how much of
  * it is paid, and who worked. Picking a day opens its blocks right next to it;
  * a double click on a day that has come adds a block on it, when whoever
- * renders the calendar offers that (useDayAction).
+ * renders the calendar offers that (useDayAction). In a day's panel, each
+ * block the viewer may mark has its own "paid" switch.
  *
  * The days form one grid for the keyboard (WAI-ARIA APG): the arrows walk
  * them across both months, Enter opens the day, Escape closes it.
@@ -59,6 +79,8 @@ export function MetricsCalendar({
   team,
   previousHref,
   nextHref,
+  viewer,
+  markPaid,
 }: MetricsCalendarProps) {
   const t = useTranslations("metrics.calendar");
   const format = useFormatter();
@@ -224,6 +246,8 @@ export function MetricsCalendar({
           summary={days[open]}
           blocks={blocks.filter((block) => block.day === open)}
           timeZone={timeZone}
+          viewer={viewer}
+          markPaid={markPaid}
           onClose={close}
           onAdd={canAdd(open) ? () => add(open) : null}
         />
@@ -328,6 +352,8 @@ type DayPopoverProps = {
   summary: CalendarDay | undefined;
   blocks: CalendarBlock[];
   timeZone: string;
+  viewer: Viewer;
+  markPaid: MarkPaid;
   onClose: (restoreFocus: boolean) => void;
   /** Adds a block on this day; null when this person can't, or the day hasn't come. */
   onAdd: (() => void) | null;
@@ -338,7 +364,7 @@ type DayPopoverProps = {
  * focus when it opens; Escape or the close button hand it back to the day,
  * and a click anywhere else just closes it.
  */
-function DayPopover({ anchor, title, summary, blocks, timeZone, onClose, onAdd }: DayPopoverProps) {
+function DayPopover({ anchor, title, summary, blocks, timeZone, viewer, markPaid, onClose, onAdd }: DayPopoverProps) {
   const t = useTranslations("metrics.calendar");
   const format = useFormatter();
   const titleId = useId();
@@ -403,39 +429,52 @@ function DayPopover({ anchor, title, summary, blocks, timeZone, onClose, onAdd }
 
       {blocks.length > 0 && (
         <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-2 pb-2">
-          {blocks.map((block) => (
-            <li key={block.id} className="flex gap-2.5 rounded-tile bg-raised px-2.5 py-2">
-              <Avatar name={block.personName} size="sm" />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm">{block.personName}</span>
-                  <span className="digits flex-none text-sm">{formatHours(block.minutes)}</span>
-                </span>
-                <span className="flex items-center gap-1.5 text-xs text-ink-muted">
-                  <span
-                    aria-hidden
-                    className="size-2 flex-none rounded-full"
-                    style={{
-                      backgroundColor: `var(--color-project-${block.projectColor})`,
-                    }}
-                  />
-                  <span className="truncate">{block.projectName}</span>
-                  <span className="digits ml-auto flex-none text-ink-dim">
-                    {`${time(block.startedAt)}–${block.endedAt ? time(block.endedAt) : t("running")}`}
+          {blocks.map((block) => {
+            const span = `${time(block.startedAt)}–${block.endedAt ? time(block.endedAt) : t("running")}`;
+            return (
+              <li key={block.id} className="flex gap-2.5 rounded-tile bg-raised px-2.5 py-2">
+                <Avatar name={block.personName} size="sm" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm">{block.personName}</span>
+                    <span className="digits flex-none text-sm">{formatHours(block.minutes)}</span>
                   </span>
-                </span>
-                <span className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate text-ink-muted">
-                    {[block.task, block.description].filter(Boolean).join(" · ") || t("noDetail")}
+                  <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                    <span
+                      aria-hidden
+                      className="size-2 flex-none rounded-full"
+                      style={{
+                        backgroundColor: `var(--color-project-${block.projectColor})`,
+                      }}
+                    />
+                    <span className="truncate">{block.projectName}</span>
+                    <span className="digits ml-auto flex-none text-ink-dim">{span}</span>
                   </span>
-                  <span className={`flex flex-none items-center gap-1 ${block.paid ? "text-accent" : "text-ink-dim"}`}>
-                    {block.paid && <CircleDollarSign className="icon size-3" aria-hidden />}
-                    {block.paid ? t("paidOne") : t("unpaidOne")}
+                  {/* A mark that fails says why on a line of its own, under the switch. */}
+                  <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                    <span className="min-w-0 flex-1 truncate text-ink-muted">
+                      {[block.task, block.description].filter(Boolean).join(" · ") || t("noDetail")}
+                    </span>
+                    {canMarkPaid(block, viewer) ? (
+                      <PaidSwitch
+                        entryId={block.id}
+                        paid={block.paid}
+                        entry={`${block.personName}, ${span}`}
+                        markPaid={markPaid}
+                      />
+                    ) : (
+                      <span
+                        className={`flex flex-none items-center gap-1 ${block.paid ? "text-accent" : "text-ink-dim"}`}
+                      >
+                        {block.paid && <CircleDollarSign className="icon size-3" aria-hidden />}
+                        {block.paid ? t("paidOne") : t("unpaidOne")}
+                      </span>
+                    )}
                   </span>
-                </span>
-              </div>
-            </li>
-          ))}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -452,5 +491,65 @@ function DayPopover({ anchor, title, summary, blocks, timeZone, onClose, onAdd }
         </div>
       )}
     </div>
+  );
+}
+
+type PaidSwitchProps = {
+  entryId: string;
+  paid: boolean;
+  /** Whose block and when, for its accessible name. */
+  entry: string;
+  markPaid: MarkPaid;
+};
+
+/**
+ * Marks one block as paid, or takes the mark off: a switch (WAI-ARIA APG)
+ * whose label stays "Pagado" while its state flips. The change shows at once;
+ * the page's next render confirms it, or brings the old state back along with
+ * the error.
+ */
+function PaidSwitch({ entryId, paid, entry, markPaid }: PaidSwitchProps) {
+  const t = useTranslations("metrics.calendar");
+  const errors = useTranslations("paid.errors");
+  const [shown, setShown] = useOptimistic(paid);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function toggle() {
+    if (pending) return;
+    const next = !shown;
+    setError(null);
+    startTransition(async () => {
+      setShown(next);
+      const result = await markPaid(entryId, next);
+      if (result?.error) setError(result.error);
+    });
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={shown}
+        aria-label={t("paidSwitch", { entry })}
+        aria-disabled={pending}
+        onClick={toggle}
+        className="group -my-0.5 flex flex-none items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-1.5 font-display text-xs text-ink-dim transition-colors duration-150 ease-signature hover:text-ink motion-reduce:transition-none aria-checked:text-accent aria-disabled:cursor-progress"
+      >
+        {t("paidOne")}
+        <span
+          aria-hidden
+          className="relative h-3.5 w-6 flex-none rounded-full bg-tile transition-colors duration-150 ease-signature group-aria-checked:bg-accent motion-reduce:transition-none"
+        >
+          <span className="absolute top-0.5 left-0.5 size-2.5 rounded-full bg-ink-dim transition duration-150 ease-signature group-aria-checked:translate-x-2.5 group-aria-checked:bg-on-accent motion-reduce:transition-none" />
+        </span>
+      </button>
+      {error && (
+        <span role="alert" className="basis-full text-right text-[11px] text-warn">
+          {errors(error as "generic")}
+        </span>
+      )}
+    </>
   );
 }

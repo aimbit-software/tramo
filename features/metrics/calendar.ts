@@ -90,6 +90,17 @@ export type CalendarBlock = {
 
 type DayBlock = Pick<CalendarBlock, "day" | "personId" | "personName" | "minutes" | "paid">;
 
+/**
+ * Whether the viewer may mark a block as paid, or take the mark off: their own
+ * finished blocks, and anyone's for an admin. The server decides it again.
+ */
+export function canMarkPaid(
+  block: Pick<CalendarBlock, "personId" | "endedAt">,
+  viewer: { id: string; isAdmin: boolean },
+): boolean {
+  return block.endedAt !== null && (viewer.isAdmin || block.personId === viewer.id);
+}
+
 export type CalendarDay = { minutes: number; paid: number; blocks: number; people: { id: string; name: string }[] };
 
 /** Each day with blocks: its minutes, how many of them are paid, its blocks, and who worked, by name. */

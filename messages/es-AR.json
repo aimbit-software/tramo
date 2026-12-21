@@ -329,6 +329,7 @@
       "unpaid": "Sin pagar",
       "paidOne": "Pagado",
       "unpaidOne": "Sin pagar",
+      "paidSwitch": "Pagado: {entry}",
       "dayTotal": "{hours} h · {blocks, plural, one {# tramo} other {# tramos}} · {paid} h pagadas",
       "empty": "No hay tramos este día.",
       "noDetail": "Sin detalle",
@@ -676,7 +677,7 @@
       },
       "metricsCalendar": {
         "title": "Día por día",
-        "body": "El mes pasado y este, día por día: las horas, cuánto está pagado y quién trabajó. Tocá un día para ver sus tramos; con doble clic cargás uno en ese día."
+        "body": "El mes pasado y este, día por día: las horas, cuánto está pagado y quién trabajó. Tocá un día para ver sus tramos y marcarlos como pagados; con doble clic cargás uno en ese día."
       },
       "invite": {
         "title": "Sumá gente",

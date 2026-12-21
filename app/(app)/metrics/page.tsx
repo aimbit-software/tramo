@@ -12,6 +12,7 @@ import { metricsQuery, type MetricsView } from "@/features/metrics/filters";
 import { getMetrics } from "@/features/metrics/queries";
 import { AddEntryOnDay } from "@/features/time/components/entry-buttons";
 import { PaidRange } from "@/features/time/components/paid-range";
+import { setEntryPaidAction } from "@/features/time/paid-actions";
 import { getEntryFormData } from "@/features/time/queries";
 import { DEFAULT_TIME_ZONE } from "@/i18n/config";
 import { getProjectAccess, requireMember } from "@/lib/dal";
@@ -210,6 +211,8 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
                   team={!selectedPerson}
                   previousHref={monthHref(calendar.previous)}
                   nextHref={calendar.next ? monthHref(calendar.next === today.slice(0, 7) ? null : calendar.next) : null}
+                  viewer={{ id: user.id, isAdmin }}
+                  markPaid={setEntryPaidAction}
                 />
               </AddEntryOnDay>
             </section>
