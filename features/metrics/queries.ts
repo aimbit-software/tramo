@@ -1,11 +1,21 @@
 import "server-only";
 
-import { minutesByPeriod, minutesByPerson, minutesByProject, topTasks } from "@/features/metrics/aggregate";
+import {
+  calendarBlocks,
+  minutesByPeriod,
+  minutesByPerson,
+  minutesByProject,
+  peopleWithHours,
+  topTasks,
+} from "@/features/metrics/aggregate";
+import { calendarDays, calendarWindow } from "@/features/metrics/calendar";
+import { paidFilterOf } from "@/features/metrics/filters";
 import { resolveRange } from "@/features/metrics/range";
 import { periodSeries } from "@/features/metrics/series";
 import { visibleProjectsWhere } from "@/lib/access/permissions";
 import { prisma } from "@/lib/db";
 import { metricDefaults } from "@/lib/metric-views";
+import { shiftIsoDate, zonedDateKey, zonedInstant } from "@/lib/zoned";
 
 /**
  * Transparency per project: admins see every project of the workspace;
@@ -30,6 +40,10 @@ export async function getMetrics(input: {
   fromParam: string | string[] | undefined;
   toParam: string | string[] | undefined;
   projectParam: string | string[] | undefined;
+  // Whose hours, which of them by their paid mark, and the calendar's last month.
+  personParam: string | string[] | undefined;
+  paidParam: string | string[] | undefined;
+  monthParam: string | string[] | undefined;
 }) {
   const now = new Date();
   const projects = await visibleProjects(input.userId, input.workspaceId, input.isAdmin);
@@ -47,13 +61,28 @@ export async function getMetrics(input: {
     now,
     defaults.range,
   );
-  const scope = { projectIds: selected ? [selected] : [...projectById.keys()], start: range.start, end: range.end, now };
+  const projectIds = selected ? [selected] : [...projectById.keys()];
+  // Anyone whose hours these projects hold; a person outside them means everyone.
+  const people = await peopleWithHours(prisma, [...projectById.keys()]);
+  const person = people.find((item) => item.id === input.personParam)?.id ?? null;
+  const paid = paidFilterOf(input.paidParam);
+  const scope = { projectIds, start: range.start, end: range.end, now, personId: person, paid };
 
-  const [byPerson, byProjectRows, tasks, periodRows] = await Promise.all([
+  // The calendar keeps to its own two months, under the same project, person and paid filter.
+  const calendar = calendarWindow(input.monthParam, zonedDateKey(now, input.timeZone));
+  const calendarScope = {
+    ...scope,
+    start: zonedInstant(calendar.from, 0, input.timeZone),
+    end: zonedInstant(shiftIsoDate(calendar.to, 1), 0, input.timeZone),
+    timeZone: input.timeZone,
+  };
+
+  const [byPerson, byProjectRows, tasks, periodRows, blocks] = await Promise.all([
     minutesByPerson(prisma, scope),
     minutesByProject(prisma, scope),
     topTasks(prisma, scope, 10),
     minutesByPeriod(prisma, { ...scope, timeZone: input.timeZone, unit: range.unit }),
+    calendarBlocks(prisma, calendarScope),
   ]);
 
   const byProject = byProjectRows.flatMap((row) => {
@@ -73,6 +102,10 @@ export async function getMetrics(input: {
       defaultRange: metricDefaults(project).range,
     })),
     selected,
+    people,
+    person,
+    paid,
+    calendar: { ...calendar, days: calendarDays(blocks), blocks },
     total: byProject.reduce((sum, project) => sum + project.minutes, 0),
     unpaid: byProject.reduce((sum, project) => sum + project.unpaid, 0),
     blocks: byProject.reduce((sum, project) => sum + project.blocks, 0),

@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { minutesByPeriod, minutesByPerson, minutesByProject, topTasks } from "@/features/metrics/aggregate";
+import {
+  calendarBlocks,
+  minutesByPeriod,
+  minutesByPerson,
+  minutesByProject,
+  peopleWithHours,
+  topTasks,
+} from "@/features/metrics/aggregate";
 import { createTestDb, createUser, type TestDb } from "@/lib/testing/db";
 
 const AR = "America/Argentina/Buenos_Aires";
@@ -185,5 +192,67 @@ describe("metrics aggregation (real Postgres)", () => {
 
   it("returns nothing when no project is visible", async () => {
     expect(await minutesByPerson(db.prisma, { ...scope(), projectIds: [] })).toEqual([]);
+    expect(await calendarBlocks(db.prisma, { ...scope(), projectIds: [], timeZone: AR })).toEqual([]);
+    expect(await peopleWithHours(db.prisma, [])).toEqual([]);
+  });
+
+  it("counts one person's hours alone when the view asks for them", async () => {
+    expect(await minutesByProject(db.prisma, { ...scope(), personId: beto })).toEqual([
+      { projectId: projectA, minutes: 60, unpaid: 60, blocks: 1, paidBlocks: 0 },
+      { projectId: projectB, minutes: 30, unpaid: 30, blocks: 1, paidBlocks: 0 },
+    ]);
+  });
+
+  it("counts only paid or only unpaid blocks when the view asks for them", async () => {
+    await db.prisma.timeEntry.updateMany({ where: { description: "Landing" }, data: { paidAt: now } });
+
+    expect(await minutesByPerson(db.prisma, { ...scope(), paid: "paid" })).toEqual([
+      { id: ana, name: "Ana", minutes: 180, unpaid: 0 },
+    ]);
+    expect(await minutesByPerson(db.prisma, { ...scope(), paid: "unpaid" })).toEqual([
+      { id: beto, name: "Beto", minutes: 90, unpaid: 90 },
+    ]);
+  });
+
+  it("lists who has hours in the visible projects, by name", async () => {
+    expect(await peopleWithHours(db.prisma, [projectB])).toEqual([{ id: beto, name: "Beto" }]);
+    expect(await peopleWithHours(db.prisma, [projectA, projectB])).toEqual([
+      { id: ana, name: "Ana" },
+      { id: beto, name: "Beto" },
+    ]);
+  });
+
+  it("lists the calendar's blocks on the viewer's days, in order, with what a day's detail shows", async () => {
+    const task = await db.prisma.task.create({ data: { workspaceId, name: "Soporte", nameKey: "soporte" } });
+    await db.prisma.timeEntry.updateMany({ where: { description: "Deploy" }, data: { taskId: task.id, paidAt: now } });
+
+    const blocks = await calendarBlocks(db.prisma, { ...scope(), timeZone: AR });
+
+    expect(blocks.map((row) => [row.day, row.personName, row.projectName, row.minutes, row.paid])).toEqual([
+      ["2026-09-15", "Ana", "A", 120, false],
+      ["2026-09-22", "Ana", "A", 60, false],
+      ["2026-09-22", "Beto", "B", 30, true],
+      ["2026-09-24", "Beto", "A", 60, false],
+    ]);
+    expect(blocks[2]).toMatchObject({
+      personId: beto,
+      projectId: projectB,
+      projectColor: "orange",
+      task: "Soporte",
+      description: "Deploy",
+      startedAt: new Date("2026-09-22T14:00:00Z"),
+      endedAt: new Date("2026-09-22T14:30:00Z"),
+    });
+    expect(blocks[3]?.endedAt).toBeNull();
+  });
+
+  it("names a block's day on the viewer's clock, not the server's", async () => {
+    await db.prisma.timeEntry.deleteMany();
+    // 01:30 UTC on the 23rd is 22:30 on the 22nd in Buenos Aires.
+    await db.prisma.timeEntry.create({
+      data: block(ana, projectA, "Late", "2026-09-23T01:30:00Z", "2026-09-23T02:00:00Z"),
+    });
+
+    expect((await calendarBlocks(db.prisma, { ...scope(), timeZone: AR }))[0]?.day).toBe("2026-09-22");
   });
 });

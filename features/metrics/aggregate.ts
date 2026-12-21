@@ -1,21 +1,31 @@
 import "server-only";
 
+import type { CalendarBlock } from "@/features/metrics/calendar";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 
 /**
  * Metrics sums, done in SQL so the database does the work (on Vercel's free
  * plan every millisecond of function CPU comes out of a monthly budget).
  *
- * Shared rules, the same as the week view:
+ * Shared rules:
  * - a block belongs to the range (and the week) where it STARTED;
  * - a block counts for the time worked in it: its span minus its pauses. A
  *   running one counts up to `now`, a paused one up to its pause (the same
  *   sum as features/time/worked.ts, in SQL);
  * - only the projects in `projectIds` count — the caller passes the ones the
- *   viewer may see (transparency per project).
+ *   viewer may see (transparency per project);
+ * - `personId` narrows them to one person's blocks, and `paid` to the paid
+ *   ones or the rest.
  */
 
-export type MetricsScope = { projectIds: string[]; start: Date; end: Date; now: Date };
+export type MetricsScope = {
+  projectIds: string[];
+  start: Date;
+  end: Date;
+  now: Date;
+  personId?: string | null;
+  paid?: "paid" | "unpaid" | null;
+};
 
 const worked = (now: Date) => Prisma.sql`GREATEST(0,
   EXTRACT(EPOCH FROM (COALESCE(e."endedAt", e."pausedAt", ${now}) - e."startedAt")) - e."pausedSeconds"
@@ -32,7 +42,15 @@ const unpaidMinutes = (now: Date) =>
 const where = (scope: MetricsScope) => Prisma.sql`
   e."projectId" = ANY(${scope.projectIds})
   AND e."startedAt" >= ${scope.start}
-  AND e."startedAt" < ${scope.end}`;
+  AND e."startedAt" < ${scope.end}
+  ${scope.personId ? Prisma.sql`AND e."userId" = ${scope.personId}` : Prisma.empty}
+  ${
+    scope.paid === "paid"
+      ? Prisma.sql`AND e."paidAt" IS NOT NULL`
+      : scope.paid === "unpaid"
+        ? Prisma.sql`AND e."paidAt" IS NULL`
+        : Prisma.empty
+  }`;
 
 const round = <T extends { minutes: number }>(rows: T[]) =>
   rows.map((row) => ({ ...row, minutes: Math.round(row.minutes) }));
@@ -110,4 +128,41 @@ export async function minutesByPeriod(
     GROUP BY 1, 2
     ORDER BY 1 ASC, minutes DESC`;
   return round(rows).map((row) => ({ ...row, paid: Math.round(row.paid) }));
+}
+
+/**
+ * Who has hours in these projects, ever, by name: the people a view can be
+ * narrowed to. It goes by the hours, so someone who left still shows.
+ */
+export function peopleWithHours(db: PrismaClient, projectIds: string[]) {
+  if (projectIds.length === 0) return Promise.resolve([]);
+  return db.user.findMany({
+    where: { timeEntries: { some: { projectId: { in: projectIds } } } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
+/**
+ * Every block in the scope, named by the local day it started on, in order.
+ * One query for the whole calendar: its days and their detail come from it.
+ */
+export async function calendarBlocks(db: PrismaClient, scope: MetricsScope & { timeZone: string }) {
+  if (scope.projectIds.length === 0) return [];
+  const rows = await db.$queryRaw<CalendarBlock[]>`
+    SELECT e.id,
+           to_char(e."startedAt" AT TIME ZONE ${scope.timeZone}, 'YYYY-MM-DD') AS day,
+           e."userId" AS "personId", u.name AS "personName",
+           e."projectId" AS "projectId", p.name AS "projectName", p.color AS "projectColor",
+           t.name AS task, e.description,
+           e."startedAt" AS "startedAt", e."endedAt" AS "endedAt",
+           ${worked(scope.now)}::float8 AS minutes,
+           e."paidAt" IS NOT NULL AS paid
+    FROM "TimeEntry" e
+      JOIN "User" u ON u.id = e."userId"
+      JOIN "Project" p ON p.id = e."projectId"
+      LEFT JOIN "Task" t ON t.id = e."taskId"
+    WHERE ${where(scope)}
+    ORDER BY e."startedAt" ASC, e.id ASC`;
+  return round(rows);
 }

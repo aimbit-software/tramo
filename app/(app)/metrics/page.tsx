@@ -1,11 +1,14 @@
+import type { Route } from "next";
 import { Fragment, type ReactNode } from "react";
 import { getFormatter, getTranslations } from "next-intl/server";
 
 import { RefreshOnFocus } from "@/components/common/refresh-on-focus";
 import { BarTable } from "@/features/metrics/components/bar-table";
+import { MetricsCalendar } from "@/features/metrics/components/metrics-calendar";
 import { MetricsFilters } from "@/features/metrics/components/metrics-filters";
 import { PaidMeter } from "@/features/metrics/components/paid-meter";
 import { PeriodStack } from "@/features/metrics/components/period-stack";
+import { metricsQuery, type MetricsView } from "@/features/metrics/filters";
 import { getMetrics } from "@/features/metrics/queries";
 import { PaidRange } from "@/features/time/components/paid-range";
 import { DEFAULT_TIME_ZONE } from "@/i18n/config";
@@ -25,7 +28,15 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 export default async function MetricsPage({ searchParams }: PageProps<"/metrics">) {
   const { user, workspace, isAdmin } = await requireMember();
-  const { range: rangeParam, from: fromParam, to: toParam, project: projectParam } = await searchParams;
+  const {
+    range: rangeParam,
+    from: fromParam,
+    to: toParam,
+    project: projectParam,
+    person: personParam,
+    paid: paidParam,
+    month: monthParam,
+  } = await searchParams;
   const timeZone = user.timeZone ?? DEFAULT_TIME_ZONE;
   const [t, format, metrics] = await Promise.all([
     getTranslations("metrics"),
@@ -39,6 +50,9 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
       fromParam,
       toParam,
       projectParam,
+      personParam,
+      paidParam,
+      monthParam,
     }),
   ]);
 
@@ -63,6 +77,29 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
   const hasData = metrics.total > 0;
   const unpaidNote = (minutes: number) => (minutes > 0 ? t("unpaid", { hours: formatHours(minutes) }) : t("allPaid"));
   const paidBlocks = t("paidBlocks", { paid: metrics.paidBlocks, total: metrics.blocks });
+  const selectedPerson = metrics.people.find((person) => person.id === metrics.person);
+
+  // The view as it stands, for the calendar's arrows: only its month changes.
+  const view: MetricsView = {
+    period: {
+      key: metrics.range.key,
+      from: metrics.range.from,
+      to: metrics.range.to,
+      explicit: metrics.range.explicit,
+    },
+    project: metrics.selected,
+    person: metrics.person,
+    paid: metrics.paid,
+  };
+  const monthHref = (month: string | null) => {
+    const query = metricsQuery({ ...view, month });
+    return (query ? `/metrics?${query}` : "/metrics") as Route;
+  };
+  const { calendar } = metrics;
+  // The current month is the calendar's default, so it stays out of the URL.
+  const shownMonth = calendar.next ? calendar.months[1] : null;
+  // One person on show makes "hours per person" a one-bar chart: the headline already says it.
+  const leads = leadFirst(metrics.lead).filter((metric) => !(selectedPerson && metric === "people"));
 
   // The three metrics a view can lead with, each in its card.
   const cards: Record<MetricLead, ReactNode> = {
@@ -129,14 +166,13 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
         ) : (
           <>
             <MetricsFilters
-              period={{
-                key: metrics.range.key,
-                from: metrics.range.from,
-                to: metrics.range.to,
-                explicit: metrics.range.explicit,
-              }}
+              period={view.period}
               project={metrics.selected}
               projects={metrics.projects}
+              people={metrics.people}
+              person={metrics.person}
+              paid={metrics.paid}
+              month={shownMonth}
               today={today}
               actions={
                 canMarkPaid && (
@@ -152,16 +188,40 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
               }
             />
 
+            <Card title={t("calendar.title")}>
+              <MetricsCalendar
+                // A new pair of months opens on its own day.
+                key={calendar.months.join(":")}
+                months={calendar.months}
+                from={calendar.from}
+                to={calendar.to}
+                days={calendar.days}
+                blocks={calendar.blocks}
+                today={today}
+                timeZone={timeZone}
+                team={!selectedPerson}
+                previousHref={monthHref(calendar.previous)}
+                nextHref={calendar.next ? monthHref(calendar.next === today.slice(0, 7) ? null : calendar.next) : null}
+              />
+            </Card>
+
             {/* The headline number. Proportional figures, not tabular: it stands alone. */}
             <section className="panel-accent flex flex-col gap-1 p-5">
               <h2 className="text-sm text-ink-muted">
-                {selectedProject ? t("totalFor", { project: selectedProject.name }) : t("total")}
+                {selectedPerson && selectedProject
+                  ? t("totalOfIn", { person: selectedPerson.name, project: selectedProject.name })
+                  : selectedPerson
+                    ? t("totalOf", { person: selectedPerson.name })
+                    : selectedProject
+                    ? t("totalFor", { project: selectedProject.name })
+                    : t("total")}
               </h2>
               <p className="poster text-8xl text-accent sm:text-9xl">{formatHours(metrics.total)}</p>
               <p className="digits text-xs text-ink-dim">
                 {t("summary", { people: metrics.byPerson.length, projects: metrics.byProject.length })}
               </p>
-              {hasData && (
+              {/* With only paid or only unpaid blocks on show, the meter would read all or nothing. */}
+              {hasData && !metrics.paid && (
                 <div className="mt-3 flex flex-col gap-1.5">
                   <PaidMeter paid={metrics.paidBlocks} total={metrics.blocks} label={paidBlocks} />
                   <p className="digits text-xs text-ink-muted">{`${paidBlocks} · ${unpaidNote(metrics.unpaid)}`}</p>
@@ -176,7 +236,7 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
                 {cards.evolution}
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                  {cards.people}
+                  {!selectedPerson && cards.people}
 
                   {/* One project selected makes this a one-bar chart: the headline already says it. */}
                   {!selectedProject && (
@@ -204,7 +264,7 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
               // A project whose admin put another metric first: that one leads
               // and the rest follow, each on its own row. Only a chosen project
               // gets here, so there's no card per project to place.
-              leadFirst(metrics.lead).map((metric) => <Fragment key={metric}>{cards[metric]}</Fragment>)
+              leads.map((metric) => <Fragment key={metric}>{cards[metric]}</Fragment>)
             )}
           </>
         )}

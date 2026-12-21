@@ -6,14 +6,13 @@ import {
   paidDays,
   paidRangePreview,
   payablePeople,
-  setDayPaid,
   setEntryPaid,
   setRangePaid,
   type PaidDay,
   type PaidRangePreview,
   type PaidResult,
 } from "@/features/time/paid";
-import { paidDaySchema, paidEntrySchema, paidRangeSchema, setPaidRangeSchema } from "@/features/time/schema";
+import { paidEntrySchema, paidRangeSchema, setPaidRangeSchema } from "@/features/time/schema";
 import { DEFAULT_TIME_ZONE } from "@/i18n/config";
 import { requireMember } from "@/lib/dal";
 import { prisma } from "@/lib/db";
@@ -37,22 +36,6 @@ export async function setEntryPaidAction(entryId: string, paid: boolean): Promis
 
   return settle(
     await setEntryPaid(prisma, { userId: user.id, workspaceId: workspace.id, ...parsed.data, now: new Date() }),
-  );
-}
-
-export async function setDayPaidAction(day: string, paid: boolean): Promise<ActionResult> {
-  const { user, workspace } = await requireMember();
-  const parsed = paidDaySchema.safeParse({ day, paid });
-  if (!parsed.success) return { error: "invalid" };
-
-  return settle(
-    await setDayPaid(prisma, {
-      userId: user.id,
-      workspaceId: workspace.id,
-      timeZone: user.timeZone ?? DEFAULT_TIME_ZONE,
-      ...parsed.data,
-      now: new Date(),
-    }),
   );
 }
 

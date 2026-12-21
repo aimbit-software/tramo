@@ -39,14 +39,8 @@ export async function ObserverHome({ projects }: { projects: ObservedProject[] }
       </ul>
       <div className="flex flex-wrap gap-2">
         <Link
-          href="/week"
-          className="rounded-tile bg-accent px-4 py-2.5 font-display text-sm font-medium text-on-accent transition-opacity duration-150 ease-signature hover:opacity-90 motion-reduce:transition-none"
-        >
-          {t("teamWeek")}
-        </Link>
-        <Link
           href="/metrics"
-          className="rounded-tile bg-raised px-4 py-2.5 font-display text-sm transition-colors duration-150 ease-signature hover:bg-tile motion-reduce:transition-none"
+          className="rounded-tile bg-accent px-4 py-2.5 font-display text-sm font-medium text-on-accent transition-opacity duration-150 ease-signature hover:opacity-90 motion-reduce:transition-none"
         >
           {t("metrics")}
         </Link>

@@ -21,7 +21,6 @@ export async function AppHeader({ userName, workspaceName, isAdmin = false, help
 
   const links: NavLink[] = [
     { href: "/", label: t("home") },
-    { href: "/week", label: t("week") },
     { href: "/metrics", label: t("metrics") },
     ...(isAdmin ? [{ href: "/admin/members" as const, label: t("admin"), match: "/admin" }] : []),
     { href: "/settings", label: t("settings") },

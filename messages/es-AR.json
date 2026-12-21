@@ -17,7 +17,6 @@
     "menu": "Menú",
     "openMenu": "Abrir el menú",
     "closeMenu": "Cerrar el menú",
-    "week": "Semana",
     "metrics": "Métricas",
     "admin": "Admin",
     "settings": "Ajustes",
@@ -251,6 +250,8 @@
     "empty": "No hay horas registradas en este período.",
     "total": "Total del período",
     "totalFor": "Total del período en {project}",
+    "totalOf": "Total del período de {person}",
+    "totalOfIn": "Total del período de {person} en {project}",
     "summary": "{people, plural, one {# persona} other {# personas}} · {projects, plural, one {# proyecto} other {# proyectos}}",
     "unpaid": "{hours} sin pagar",
     "allPaid": "Todo pagado",
@@ -267,6 +268,14 @@
         "week": "Esta semana",
         "4w": "4 semanas",
         "12w": "12 semanas"
+      },
+      "person": "Persona",
+      "everyone": "Todo el equipo",
+      "paid": "Estado",
+      "paidOptions": {
+        "all": "Todos",
+        "paid": "Pagados",
+        "unpaid": "Sin pagar"
       }
     },
     "chart": {
@@ -302,36 +311,29 @@
       "caption": "Las tareas con más horas en el período",
       "name": "Tarea",
       "empty": "Todavía no hay tramos con tarea o detalle en este período."
+    },
+    "calendar": {
+      "title": "Calendario",
+      "previous": "Mes anterior",
+      "next": "Mes siguiente",
+      "more": "+{count}",
+      "daySummary": "{hours} h, {blocks, plural, one {# tramo} other {# tramos}}, {paid} h pagadas",
+      "noBlocks": "sin tramos",
+      "paid": "Pagado",
+      "unpaid": "Sin pagar",
+      "paidOne": "Pagado",
+      "unpaidOne": "Sin pagar",
+      "pickDay": "Elegí un día para ver sus tramos.",
+      "dayTotal": "{hours} h · {blocks, plural, one {# tramo} other {# tramos}} · {paid} h pagadas",
+      "empty": "No hay tramos este día.",
+      "noDetail": "Sin detalle",
+      "running": "ahora"
     }
-  },
-  "week": {
-    "thisWeek": "Esta semana",
-    "week": "Semana",
-    "navigation": "Cambiar de semana",
-    "previous": "Semana anterior",
-    "next": "Semana siguiente",
-    "backToThisWeek": "Volver a esta semana",
-    "total": "Total",
-    "unpaid": "{hours} sin pagar",
-    "allPaid": "Todo pagado",
-    "project": "Proyecto",
-    "caption": "Horas por proyecto y por día, semana del {week}",
-    "blocks": "Tramos",
-    "empty": "No hay horas registradas en esta semana.",
-    "whose": "De quién es la semana",
-    "mine": "Mías",
-    "team": "Equipo",
-    "teamTotal": "Total del equipo",
-    "person": "Persona",
-    "teamCaption": "Horas por persona y por día, semana del {week}",
-    "teamBlocks": "Tramos del equipo",
-    "teamEmpty": "Nadie registró horas en esta semana."
   },
   "observer": {
     "title": "Estás como observador",
     "body": "Ves las horas que registra el equipo en estos proyectos, con el detalle de cada tarea. Vos no registrás horas.",
     "projects": "Proyectos que observás",
-    "teamWeek": "Ver la semana del equipo",
     "metrics": "Ver métricas",
     "needToTrack": "¿Tenés que registrar horas? Pedile a un admin que te pase a “Registra” en ese proyecto.",
     "thisWeek": "Esta semana en tus proyectos",
@@ -481,13 +483,6 @@
     }
   },
   "paid": {
-    "status": {
-      "paid": "Pagado",
-      "partial": "Parcial",
-      "unpaid": "Sin pagar"
-    },
-    "markDay": "Marcar {day} como pagado",
-    "unmarkDay": "Marcar {day} como no pagado",
     "markEntry": "Marcar {entry} como pagado",
     "unmarkEntry": "Marcar {entry} como no pagado",
     "range": {
@@ -654,25 +649,9 @@
         "title": "Todos los tramos del equipo",
         "body": "Más abajo están las horas de todas las personas en los proyectos que seguís. Filtrá por persona, fechas, tarea individual o tarea del equipo: los filtros se aplican solos y se combinan."
       },
-      "weekAdd": {
-        "title": "¿Te olvidaste de darle play?",
-        "body": "Cargá las horas a mano: elegí el proyecto, el día y las horas de inicio y fin."
-      },
-      "weekPaid": {
-        "title": "¿Ya te lo pagaron?",
-        "body": "Marcá un día entero como pagado desde acá, o un tramo solo con el botón de su fila. Lo que sumes después a ese día queda sin pagar, y el día pasa a parcial."
-      },
-      "weekTeam": {
-        "title": "Tu semana y la del equipo",
-        "body": "En Mías ves tus horas día por día. En Equipo, cada tarea que registró el resto en tus proyectos."
-      },
       "observerHome": {
         "title": "Lo que seguís",
         "body": "Estos son los proyectos que observás. Desde acá vas a la semana del equipo o a las métricas."
-      },
-      "teamWeek": {
-        "title": "Todo el detalle",
-        "body": "Cada tarea que registró el equipo: quién la hizo, en qué proyecto y a qué hora. Con las flechas cambiás de semana."
       },
       "metrics": {
         "title": "Métricas",
@@ -685,6 +664,10 @@
       "metricsPaid": {
         "title": "Marcá un período de una vez",
         "body": "Abrí el modo pago, elegí el proyecto, la persona y las fechas, y confirmá: esas horas quedan marcadas como pagadas. El calendario te muestra cuánto hay pagado en cada día. Los admins eligen a quién marcarle; el resto marca las suyas."
+      },
+      "metricsCalendar": {
+        "title": "Día por día",
+        "body": "El mes pasado y este, con las horas de cada día y cuánto está pagado. Tocá un día para ver sus tramos: quién, en qué proyecto y a qué hora. Arriba podés filtrar por persona y por pagados o sin pagar."
       },
       "invite": {
         "title": "Sumá gente",

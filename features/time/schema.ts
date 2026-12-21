@@ -37,12 +37,6 @@ export const paidEntrySchema = z.object({
 
 const isoDay = z.string().refine(isIsoDate);
 
-/** What marking a whole day as paid, or taking the mark off, needs. */
-export const paidDaySchema = z.object({
-  day: isoDay,
-  paid: z.boolean(),
-});
-
 const dayRange = z.object({
   from: isoDay,
   to: isoDay,
