@@ -2,9 +2,10 @@
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ConfirmButton } from "@/components/common/confirm-dialog";
+import { DayActionContext } from "@/components/common/day-action";
 import { deleteEntryAction } from "@/features/time/entry-actions";
 import {
   EntryDialog,
@@ -40,6 +41,21 @@ export function AddEntryButton(props: Shared) {
       </button>
       <EntryDialog open={open} onClose={() => setOpen(false)} {...props} />
     </>
+  );
+}
+
+/**
+ * Lets the calendar days inside it open the dialog to add a block on that
+ * day. Someone who doesn't log time gets nothing to open.
+ */
+export function AddEntryOnDay({ children, ...props }: Shared & { children: ReactNode }) {
+  const [day, setDay] = useState<string | null>(null);
+
+  return (
+    <DayActionContext value={props.projects.length > 0 ? setDay : null}>
+      {children}
+      <EntryDialog open={day !== null} onClose={() => setDay(null)} day={day ?? undefined} {...props} />
+    </DayActionContext>
   );
 }
 

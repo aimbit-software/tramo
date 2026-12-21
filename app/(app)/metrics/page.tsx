@@ -10,7 +10,9 @@ import { PaidMeter } from "@/features/metrics/components/paid-meter";
 import { PeriodStack } from "@/features/metrics/components/period-stack";
 import { metricsQuery, type MetricsView } from "@/features/metrics/filters";
 import { getMetrics } from "@/features/metrics/queries";
+import { AddEntryOnDay } from "@/features/time/components/entry-buttons";
 import { PaidRange } from "@/features/time/components/paid-range";
+import { getEntryFormData } from "@/features/time/queries";
 import { DEFAULT_TIME_ZONE } from "@/i18n/config";
 import { getProjectAccess, requireMember } from "@/lib/dal";
 import { formatHours } from "@/lib/duration";
@@ -38,9 +40,11 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
     month: monthParam,
   } = await searchParams;
   const timeZone = user.timeZone ?? DEFAULT_TIME_ZONE;
-  const [t, format, metrics] = await Promise.all([
+  const [t, format, form, metrics] = await Promise.all([
     getTranslations("metrics"),
     getFormatter(),
+    // Where this person can log time: a double click on a day adds a block there.
+    getEntryFormData(user.id, workspace.id),
     getMetrics({
       userId: user.id,
       workspaceId: workspace.id,
@@ -155,17 +159,19 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
   return (
     <>
       <RefreshOnFocus />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-10">
-        <header className="flex flex-col gap-1">
-          <h1 className="poster text-6xl uppercase sm:text-7xl">{t("title")}</h1>
-          <p className="text-sm text-ink-muted">{isAdmin ? t("subtitleAdmin") : t("subtitleMember")}</p>
-        </header>
-
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 pt-6 pb-10">
         {metrics.projects.length === 0 ? (
-          <p className="panel grain p-5 text-sm text-ink-muted">{t("noProjects")}</p>
+          <>
+            <header className="flex flex-col gap-1">
+              <h1 className="poster text-5xl uppercase sm:text-6xl">{t("title")}</h1>
+              <p className="text-sm text-ink-muted">{isAdmin ? t("subtitleAdmin") : t("subtitleMember")}</p>
+            </header>
+            <p className="panel grain p-5 text-sm text-ink-muted">{t("noProjects")}</p>
+          </>
         ) : (
           <>
             <MetricsFilters
+              heading={<h1 className="poster text-5xl uppercase sm:text-6xl">{t("title")}</h1>}
               period={view.period}
               project={metrics.selected}
               projects={metrics.projects}
@@ -188,22 +194,25 @@ export default async function MetricsPage({ searchParams }: PageProps<"/metrics"
               }
             />
 
-            <Card title={t("calendar.title")}>
-              <MetricsCalendar
-                // A new pair of months opens on its own day.
-                key={calendar.months.join(":")}
-                months={calendar.months}
-                from={calendar.from}
-                to={calendar.to}
-                days={calendar.days}
-                blocks={calendar.blocks}
-                today={today}
-                timeZone={timeZone}
-                team={!selectedPerson}
-                previousHref={monthHref(calendar.previous)}
-                nextHref={calendar.next ? monthHref(calendar.next === today.slice(0, 7) ? null : calendar.next) : null}
-              />
-            </Card>
+            {/* Up top and on one screen: the days are what this page is read for first. */}
+            <section aria-label={t("calendar.title")} className="panel grain p-3 sm:p-4">
+              <AddEntryOnDay projects={form.projects} tasks={form.tasks} suggestions={form.suggestions} timeZone={timeZone}>
+                <MetricsCalendar
+                  // A new pair of months opens on its own day.
+                  key={calendar.months.join(":")}
+                  months={calendar.months}
+                  from={calendar.from}
+                  to={calendar.to}
+                  days={calendar.days}
+                  blocks={calendar.blocks}
+                  today={today}
+                  timeZone={timeZone}
+                  team={!selectedPerson}
+                  previousHref={monthHref(calendar.previous)}
+                  nextHref={calendar.next ? monthHref(calendar.next === today.slice(0, 7) ? null : calendar.next) : null}
+                />
+              </AddEntryOnDay>
+            </section>
 
             {/* The headline number. Proportional figures, not tabular: it stands alone. */}
             <section className="panel-accent flex flex-col gap-1 p-5">

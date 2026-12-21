@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeCard, placeNextTo } from "@/lib/placement";
+import { placeBeside, placeCard, placeNextTo } from "@/lib/placement";
 
 const viewport = { width: 1000, height: 800 };
 const panel = { width: 300, height: 200 };
@@ -27,6 +27,24 @@ describe("placeNextTo", () => {
 
   it("keeps the margin on a viewport narrower than the panel", () => {
     expect(placeNextTo(anchorAt(100, 50), panel, { width: 280, height: 800 }).left).toBe(8);
+  });
+});
+
+describe("placeBeside", () => {
+  it("opens to the right of the anchor, level with it, when it fits", () => {
+    expect(placeBeside(anchorAt(100), panel, viewport)).toEqual({ top: 100, left: 258, side: "right" });
+  });
+
+  it("flips to the left near the right edge", () => {
+    expect(placeBeside(anchorAt(100, 700), panel, viewport)).toEqual({ top: 100, left: 392, side: "left" });
+  });
+
+  it("slides up to stay inside the viewport", () => {
+    expect(placeBeside(anchorAt(700), panel, viewport).top).toBe(592);
+  });
+
+  it("goes below or above when neither side has room", () => {
+    expect(placeBeside(anchorAt(100), panel, { width: 400, height: 800 })).toEqual({ top: 148, left: 92, side: "below" });
   });
 });
 

@@ -30,7 +30,7 @@ const ENTRY_SELECT = {
  * What the timer and the entry dialog need: where this person can log time,
  * the workspace's shared tasks, and what they wrote before.
  */
-async function getEntryFormData(userId: string, workspaceId: string) {
+export async function getEntryFormData(userId: string, workspaceId: string) {
   const [projects, tasks] = await Promise.all([
     prisma.project.findMany({
       where: { workspaceId, archivedAt: null, members: { some: { userId, role: "TRACKER" } } },

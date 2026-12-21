@@ -1,15 +1,18 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CircleDollarSign } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleDollarSign, Plus, X } from "lucide-react";
 import type { Route } from "next";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { Avatar } from "@/components/common/avatar";
+import { useDayAction } from "@/components/common/day-action";
+import { useAnchoredPopover } from "@/components/common/use-anchored-popover";
 import {
   calendarKeyTarget,
   monthDays,
+  weekRows,
   type CalendarBlock,
   type CalendarDay,
   type Month,
@@ -33,17 +36,17 @@ type MetricsCalendarProps = {
   nextHref: Route | null;
 };
 
-// People drawn on a day before the rest becomes a number.
-const FACES = 3;
-
 const NAV_BUTTON =
-  "flex size-8 flex-none items-center justify-center rounded-tile text-ink-muted transition-colors duration-150 ease-signature hover:bg-raised hover:text-ink motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-40";
+  "flex size-7 flex-none items-center justify-center rounded-tile text-ink-muted transition-colors duration-150 ease-signature hover:bg-raised hover:text-ink motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-40";
 
 /**
  * Two months of work, day by day: how much was tracked each day, how much of
- * it is paid, and who worked. Picking a day lists its blocks underneath. The
- * days form one grid for the keyboard (WAI-ARIA APG): the arrows walk them,
- * across both months, and the detail follows.
+ * it is paid, and who worked. Picking a day opens its blocks right next to it;
+ * a double click on a day that has come adds a block on it, when whoever
+ * renders the calendar offers that (useDayAction).
+ *
+ * The days form one grid for the keyboard (WAI-ARIA APG): the arrows walk
+ * them across both months, Enter opens the day, Escape closes it.
  */
 export function MetricsCalendar({
   months,
@@ -60,47 +63,70 @@ export function MetricsCalendar({
   const t = useTranslations("metrics.calendar");
   const format = useFormatter();
   const locale = useLocale();
+  const addOn = useDayAction();
 
-  const worked = Object.keys(days).sort();
-  // It opens on today when there's work on it, or else the last day with some.
-  const [selected, setSelected] = useState<string | null>(() => (days[today] ? today : (worked.at(-1) ?? null)));
-  const inWindow = (day: string) => day >= from && day <= to;
-  const active = selected ?? (inWindow(today) ? today : to);
+  const [active, setActive] = useState(() => (today >= from && today <= to ? today : to));
+  const [open, setOpen] = useState<string | null>(null);
+  const cells = useRef(new Map<string, HTMLButtonElement>());
+  // The open day's cell, which its panel opens next to.
+  const anchor = useRef<HTMLButtonElement | null>(null);
 
-  const activeCell = useRef<HTMLButtonElement>(null);
-  // Focus follows the selection only when the keyboard moved it.
+  // Focus follows the active day only when the keyboard moved it.
   const followFocus = useRef(false);
   useLayoutEffect(() => {
     if (!followFocus.current) return;
     followFocus.current = false;
-    activeCell.current?.focus();
+    cells.current.get(active)?.focus();
   }, [active]);
+
+  function moveTo(day: string) {
+    followFocus.current = true;
+    setOpen(null);
+    setActive(day);
+  }
 
   // The arrows walk the days across both months, so each grid hands its keys to the same handler.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const target = calendarKeyTarget(active, event.key, { from, to });
     if (!target) return;
     event.preventDefault();
-    followFocus.current = true;
-    setSelected(target);
+    moveTo(target);
+  }
+
+  function close(restoreFocus: boolean) {
+    if (restoreFocus && open) cells.current.get(open)?.focus();
+    setOpen(null);
+  }
+
+  // A block can only be added on a day that has come.
+  const canAdd = (day: string) => addOn !== null && day <= today;
+  function add(day: string) {
+    if (!canAdd(day)) return;
+    setOpen(null);
+    // The dialog hands focus back to whatever had it: the day, not a panel that's gone.
+    cells.current.get(day)?.focus();
+    addOn?.(day);
   }
 
   const busiest = Math.max(1, ...Object.values(days).map((day) => day.minutes));
   const weekdays = weekdayNames(locale);
+  // Both months take as many rows as the longer one, so they line up side by side.
+  const rows = Math.max(...months.map(weekRows));
   const noon = (day: string) => zonedInstant(day, 12 * 60, timeZone);
-  const monthName = (month: Month) => format.dateTime(noon(`${month}-01`), { month: "long", year: "numeric", timeZone });
-  const time = (instant: Date) => format.dateTime(instant, { timeStyle: "short", timeZone });
-
-  const detail = selected ? blocks.filter((block) => block.day === selected) : [];
-  const selectedDay = selected ? days[selected] : undefined;
+  const monthName = (month: Month) =>
+    format.dateTime(noon(`${month}-01`), {
+      month: "long",
+      year: "numeric",
+      timeZone,
+    });
 
   return (
-    <div data-tour="metrics-calendar" className="flex flex-col gap-4">
-      <div className="grid gap-6 md:grid-cols-2">
+    <div data-tour="metrics-calendar" className="flex flex-col gap-3">
+      <div className="grid gap-x-6 gap-y-5 md:grid-cols-2">
         {months.map((month, index) => {
-          const cells = monthDays(month);
+          const cellsOfMonth = monthDays(month);
           return (
-            <div key={month} className="flex min-w-0 flex-col gap-2">
+            <div key={month} className="flex min-w-0 flex-col gap-1.5">
               {/* The arrows sit at the outer edges: back from the first month, forward from the last. */}
               <div className={`flex items-center gap-1 ${index === 0 ? "" : "flex-row-reverse justify-between"}`}>
                 {index === 0 ? (
@@ -123,80 +149,42 @@ export function MetricsCalendar({
               <div role="grid" aria-label={monthName(month)} onKeyDown={onKeyDown}>
                 <div role="row" className="grid grid-cols-7 gap-1">
                   {weekdays.map((weekday) => (
-                    <span key={weekday} role="columnheader" className="py-1 text-center font-display text-xs text-ink-dim">
+                    <span
+                      key={weekday}
+                      role="columnheader"
+                      className="pb-0.5 text-center font-display text-xs text-ink-dim"
+                    >
                       {weekday}
                     </span>
                   ))}
                 </div>
-                {Array.from({ length: 6 }, (_, week) => (
+                {Array.from({ length: rows }, (_, week) => (
                   <div role="row" key={week} className="mt-1 grid grid-cols-7 gap-1">
-                    {cells.slice(week * 7, week * 7 + 7).map((day, weekday) => {
+                    {cellsOfMonth.slice(week * 7, week * 7 + 7).map((day, weekday) => {
                       if (!day) return <span role="gridcell" key={`${month}-${week}-${weekday}`} />;
                       const summary = days[day];
-                      const isSelected = day === selected;
-                      const isActive = day === active;
-                      const isToday = day === today;
-                      const unpaid = summary ? summary.minutes - summary.paid : 0;
-                      const names = summary?.people.map((person) => person.name).join(", ") ?? "";
-
                       return (
-                        <span role="gridcell" aria-selected={isSelected} key={day}>
-                          <button
-                            ref={isActive ? activeCell : undefined}
-                            type="button"
-                            // Roving: only one day is tabbable, so Tab leaves the grid.
-                            tabIndex={isActive ? 0 : -1}
-                            onClick={() => setSelected(day)}
-                            aria-current={isToday ? "date" : undefined}
-                            className={`flex min-h-14 w-full flex-col gap-1 rounded-tile p-1 text-left transition-colors duration-150 ease-signature motion-reduce:transition-none sm:min-h-16 sm:p-1.5 ${
-                              summary ? "bg-raised hover:bg-tile" : "hover:bg-raised"
-                            } ${isSelected ? "outline-2 outline-accent" : isToday ? "outline-1 outline-ink-dim" : ""}`}
-                          >
-                            <span className={`digits text-xs ${summary ? "text-ink-muted" : "text-ink-dim"}`}>
-                              {Number(day.slice(8))}
-                            </span>
-                            {summary && (
-                              <>
-                                <span className="digits text-xs font-medium sm:text-sm">{formatHours(summary.minutes)}</span>
-                                {/* As long as the day's share of the busiest one: paid solid, the rest lighter. */}
-                                <span
-                                  aria-hidden
-                                  className="flex h-1 gap-px"
-                                  style={{ width: `${((summary.minutes / busiest) * 100).toFixed(1)}%` }}
-                                >
-                                  {summary.paid > 0 && (
-                                    <span className="rounded-full bg-accent" style={{ flexGrow: summary.paid }} />
-                                  )}
-                                  {unpaid > 0 && (
-                                    <span className="rounded-full bg-accent opacity-40" style={{ flexGrow: unpaid }} />
-                                  )}
-                                </span>
-                                {team && (
-                                  <span aria-hidden className="hidden items-center -space-x-1 sm:flex">
-                                    {summary.people.slice(0, FACES).map((person) => (
-                                      <Avatar key={person.id} name={person.name} size="xs" />
-                                    ))}
-                                    {summary.people.length > FACES && (
-                                      <span className="digits pl-1.5 text-[10px] text-ink-dim">
-                                        {t("more", { count: summary.people.length - FACES })}
-                                      </span>
-                                    )}
-                                  </span>
-                                )}
-                              </>
-                            )}
-                            <span className="sr-only">
-                              {`: ${
-                                summary
-                                  ? t("daySummary", {
-                                      hours: formatHours(summary.minutes),
-                                      blocks: summary.blocks,
-                                      paid: formatHours(summary.paid),
-                                    }) + (team ? `. ${names}` : "")
-                                  : t("noBlocks")
-                              }`}
-                            </span>
-                          </button>
+                        <span role="gridcell" aria-selected={day === open} key={day}>
+                          <DayCell
+                            ref={(element) => {
+                              if (element) cells.current.set(day, element);
+                              else cells.current.delete(day);
+                            }}
+                            day={day}
+                            summary={summary}
+                            busiest={busiest}
+                            team={team}
+                            today={day === today}
+                            future={day > today}
+                            open={day === open}
+                            tabbable={day === active}
+                            onOpen={() => {
+                              anchor.current = cells.current.get(day) ?? null;
+                              setActive(day);
+                              setOpen(day);
+                            }}
+                            onAdd={() => add(day)}
+                          />
                         </span>
                       );
                     })}
@@ -208,76 +196,261 @@ export function MetricsCalendar({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-ink-muted">
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden className="h-1 w-4 rounded-full bg-accent" />
-          {t("paid")}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ink-muted">
+        <span className="flex items-center gap-4">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="h-1 w-4 rounded-full bg-accent" />
+            {t("paid")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="h-1 w-4 rounded-full bg-accent opacity-40" />
+            {t("unpaid")}
+          </span>
         </span>
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden className="h-1 w-4 rounded-full bg-accent opacity-40" />
-          {t("unpaid")}
-        </span>
+        <span className="text-ink-dim">{addOn ? t("hintAdd") : t("hint")}</span>
       </div>
 
-      <section aria-live="polite" className="hairline-t flex flex-col gap-3 pt-4">
-        {!selected ? (
-          <p className="text-sm text-ink-muted">{t("pickDay")}</p>
-        ) : (
-          <>
-            <h3 className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-display text-sm first-letter:uppercase">
-                {format.dateTime(noon(selected), { weekday: "long", day: "numeric", month: "long", timeZone })}
+      {open && (
+        <DayPopover
+          // Each day opens its own panel, placed next to it.
+          key={open}
+          anchor={anchor}
+          title={format.dateTime(noon(open), {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            timeZone,
+          })}
+          summary={days[open]}
+          blocks={blocks.filter((block) => block.day === open)}
+          timeZone={timeZone}
+          onClose={close}
+          onAdd={canAdd(open) ? () => add(open) : null}
+        />
+      )}
+    </div>
+  );
+}
+
+type DayCellProps = {
+  ref: (element: HTMLButtonElement | null) => void;
+  day: string;
+  summary: CalendarDay | undefined;
+  busiest: number;
+  team: boolean;
+  today: boolean;
+  future: boolean;
+  open: boolean;
+  /** The one day Tab lands on in the grid (roving tabindex). */
+  tabbable: boolean;
+  onOpen: () => void;
+  onAdd: () => void;
+};
+
+/** One day: its number, its hours, a bar of how much is paid and, for the team, who worked. */
+function DayCell({ ref, day, summary, busiest, team, today, future, open, tabbable, onOpen, onAdd }: DayCellProps) {
+  const t = useTranslations("metrics.calendar");
+  const unpaid = summary ? summary.minutes - summary.paid : 0;
+  // Up to three faces fit; past that, two and how many more.
+  const faces = summary && summary.people.length > 3 ? 2 : 3;
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      tabIndex={tabbable ? 0 : -1}
+      onClick={onOpen}
+      onDoubleClick={onAdd}
+      aria-current={today ? "date" : undefined}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      className={`flex h-14 w-full flex-col gap-1.5 rounded-tile p-1 text-left transition-colors duration-150 ease-signature select-none motion-reduce:transition-none sm:p-1.5 ${
+        summary
+          ? "bg-raised hover:bg-tile"
+          : // A day without blocks keeps a faint frame, so the grid still reads as days.
+            `ring-1 ring-inset hover:bg-raised ${future ? "ring-ink/5" : "ring-ink/10"}`
+      } ${open ? "outline-2 outline-accent" : ""}`}
+    >
+      {/* The day and, for the team, who worked on it; then the hours, then how much is paid. */}
+      <span className="flex h-3.5 items-center justify-between gap-1">
+        <span
+          className={`digits text-[11px] leading-none ${
+            today ? "font-semibold text-accent" : summary ? "text-ink-muted" : "text-ink-dim"
+          } ${future ? "opacity-60" : ""}`}
+        >
+          {Number(day.slice(8))}
+        </span>
+        {summary && team && (
+          <span aria-hidden className="hidden items-center -space-x-1 sm:flex">
+            {summary.people.slice(0, faces).map((person) => (
+              <Avatar key={person.id} name={person.name} size="xs" />
+            ))}
+            {summary.people.length > faces && (
+              <span className="digits pl-1 text-[10px] leading-none text-ink-dim">
+                {t("more", { count: summary.people.length - faces })}
               </span>
-              {selectedDay && (
-                <span className="digits text-xs text-ink-muted">
-                  {t("dayTotal", {
-                    hours: formatHours(selectedDay.minutes),
-                    blocks: selectedDay.blocks,
-                    paid: formatHours(selectedDay.paid),
-                  })}
-                </span>
-              )}
-            </h3>
-            {detail.length === 0 ? (
-              <p className="text-sm text-ink-muted">{t("empty")}</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {detail.map((block) => (
-                  <li key={block.id} className="flex items-center gap-3 rounded-tile bg-raised px-3 py-2">
-                    <Avatar name={block.personName} size="sm" />
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex min-w-0 items-center gap-2 text-sm">
-                        <span className="truncate">{block.personName}</span>
-                        <span
-                          aria-hidden
-                          className="size-2 flex-none rounded-full"
-                          style={{ backgroundColor: `var(--color-project-${block.projectColor})` }}
-                        />
-                        <span className="truncate text-ink-muted">{block.projectName}</span>
-                      </span>
-                      <span className="truncate text-xs text-ink-muted">
-                        {[block.task, block.description].filter(Boolean).join(" · ") || t("noDetail")}
-                      </span>
-                    </div>
-                    <div className="flex flex-none flex-col items-end gap-0.5">
-                      <span className="digits text-sm">{formatHours(block.minutes)}</span>
-                      <span className="digits text-xs text-ink-dim">
-                        {`${time(block.startedAt)}–${block.endedAt ? time(block.endedAt) : t("running")}`}
-                      </span>
-                    </div>
-                    <span
-                      className={`flex w-20 flex-none items-center justify-end gap-1 text-xs ${block.paid ? "text-accent" : "text-ink-dim"}`}
-                    >
-                      {block.paid && <CircleDollarSign className="icon size-3.5" aria-hidden />}
-                      {block.paid ? t("paidOne") : t("unpaidOne")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
             )}
-          </>
+          </span>
         )}
-      </section>
+      </span>
+      {summary && (
+        <>
+          <span className="digits text-xs leading-none font-medium sm:text-sm">{formatHours(summary.minutes)}</span>
+          {/* As long as the day's share of the busiest one: paid solid, the rest lighter. */}
+          <span
+            aria-hidden
+            className="mt-auto flex h-1 gap-px"
+            style={{ width: `${((summary.minutes / busiest) * 100).toFixed(1)}%` }}
+          >
+            {summary.paid > 0 && <span className="rounded-full bg-accent" style={{ flexGrow: summary.paid }} />}
+            {unpaid > 0 && <span className="rounded-full bg-accent opacity-40" style={{ flexGrow: unpaid }} />}
+          </span>
+        </>
+      )}
+      <span className="sr-only">
+        {`: ${
+          summary
+            ? t("daySummary", {
+                hours: formatHours(summary.minutes),
+                blocks: summary.blocks,
+                paid: formatHours(summary.paid),
+              }) + (team ? `. ${summary.people.map((person) => person.name).join(", ")}` : "")
+            : t("noBlocks")
+        }`}
+      </span>
+    </button>
+  );
+}
+
+type DayPopoverProps = {
+  anchor: RefObject<HTMLButtonElement | null>;
+  title: string;
+  summary: CalendarDay | undefined;
+  blocks: CalendarBlock[];
+  timeZone: string;
+  onClose: (restoreFocus: boolean) => void;
+  /** Adds a block on this day; null when this person can't, or the day hasn't come. */
+  onAdd: (() => void) | null;
+};
+
+/**
+ * A day's blocks, in a panel next to the day (a non-modal dialog). It takes
+ * focus when it opens; Escape or the close button hand it back to the day,
+ * and a click anywhere else just closes it.
+ */
+function DayPopover({ anchor, title, summary, blocks, timeZone, onClose, onAdd }: DayPopoverProps) {
+  const t = useTranslations("metrics.calendar");
+  const format = useFormatter();
+  const titleId = useId();
+  const panel = useAnchoredPopover<HTMLDivElement>({ open: true, anchor, gap: 6, side: "beside" });
+  const time = (instant: Date) => format.dateTime(instant, { timeStyle: "short", timeZone });
+
+  useLayoutEffect(() => {
+    panel.current?.focus();
+  }, [panel]);
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (panel.current?.contains(target) || anchor.current?.contains(target)) return;
+      onClose(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [panel, anchor, onClose]);
+
+  return (
+    <div
+      ref={panel}
+      // Shown and placed by useAnchoredPopover.
+      popover="manual"
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        onClose(true);
+      }}
+      // Undo the browser's popover defaults (centered, bordered, scrolling)
+      // for our own panel; top/left are set by useAnchoredPopover.
+      className="panel grain menu-pop fixed inset-auto m-0 flex max-h-[min(28rem,calc(100vh-1rem))] w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden border-0 p-0 text-ink shadow-lg shadow-black/25 outline-none"
+    >
+      <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-2.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 id={titleId} className="font-display text-sm font-medium first-letter:uppercase">
+            {title}
+          </h3>
+          <p className="digits text-xs text-ink-muted">
+            {summary
+              ? t("dayTotal", {
+                  hours: formatHours(summary.minutes),
+                  blocks: summary.blocks,
+                  paid: formatHours(summary.paid),
+                })
+              : t("empty")}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onClose(true)}
+          aria-label={t("close")}
+          className="-mr-1.5 flex size-7 flex-none items-center justify-center rounded-full text-ink-dim transition-colors duration-150 ease-signature hover:bg-raised hover:text-ink motion-reduce:transition-none"
+        >
+          <X className="icon size-4" aria-hidden />
+        </button>
+      </div>
+
+      {blocks.length > 0 && (
+        <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-2 pb-2">
+          {blocks.map((block) => (
+            <li key={block.id} className="flex gap-2.5 rounded-tile bg-raised px-2.5 py-2">
+              <Avatar name={block.personName} size="sm" />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-sm">{block.personName}</span>
+                  <span className="digits flex-none text-sm">{formatHours(block.minutes)}</span>
+                </span>
+                <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                  <span
+                    aria-hidden
+                    className="size-2 flex-none rounded-full"
+                    style={{
+                      backgroundColor: `var(--color-project-${block.projectColor})`,
+                    }}
+                  />
+                  <span className="truncate">{block.projectName}</span>
+                  <span className="digits ml-auto flex-none text-ink-dim">
+                    {`${time(block.startedAt)}–${block.endedAt ? time(block.endedAt) : t("running")}`}
+                  </span>
+                </span>
+                <span className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate text-ink-muted">
+                    {[block.task, block.description].filter(Boolean).join(" · ") || t("noDetail")}
+                  </span>
+                  <span className={`flex flex-none items-center gap-1 ${block.paid ? "text-accent" : "text-ink-dim"}`}>
+                    {block.paid && <CircleDollarSign className="icon size-3" aria-hidden />}
+                    {block.paid ? t("paidOne") : t("unpaidOne")}
+                  </span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {onAdd && (
+        <div className="hairline-t p-1.5">
+          <button
+            type="button"
+            onClick={onAdd}
+            className="flex w-full items-center gap-2 rounded-tile px-2.5 py-2 font-display text-sm text-ink-muted transition-colors duration-150 ease-signature hover:bg-raised hover:text-ink motion-reduce:transition-none"
+          >
+            <Plus className="icon size-4" aria-hidden />
+            {t("add")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,7 +6,7 @@ export function initials(name: string) {
   return (first + last).toUpperCase() || "?";
 }
 
-const SIZES = { xs: "size-4 text-[7px]", sm: "size-6 text-[10px]", md: "size-8 text-xs" } as const;
+const SIZES = { xs: "size-3.5 text-[6px]", sm: "size-6 text-[10px]", md: "size-8 text-xs" } as const;
 
 /** Decorative: the person's name is always rendered as text next to it. */
 export function Avatar({ name, size = "md" }: { name: string; size?: keyof typeof SIZES }) {

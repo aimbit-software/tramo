@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calendarDays, calendarKeyTarget, calendarWindow, monthDays } from "@/features/metrics/calendar";
+import { calendarDays, calendarKeyTarget, calendarWindow, monthDays, weekRows } from "@/features/metrics/calendar";
 
 describe("calendarWindow", () => {
   it("shows last month and this one, and nothing ahead of today", () => {
@@ -44,6 +44,14 @@ describe("monthDays", () => {
     expect(days[1]).toBe("2026-12-01");
     expect(days[31]).toBe("2026-12-31");
     expect(days.filter(Boolean)).toHaveLength(31);
+  });
+});
+
+describe("weekRows", () => {
+  it("counts the weeks a month touches, from four to six", () => {
+    expect(weekRows("2027-02")).toBe(4); // starts on a Monday, 28 days
+    expect(weekRows("2026-12")).toBe(5);
+    expect(weekRows("2026-11")).toBe(6); // starts on a Sunday
   });
 });
 

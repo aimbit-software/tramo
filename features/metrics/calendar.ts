@@ -18,6 +18,13 @@ function shiftMonth(month: Month, by: number): Month {
 /** A day's place in its week: 0 is Monday. */
 const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 
+/** How many weeks a month touches, Monday first: four to six rows of the grid. */
+export function weekRows(month: Month): number {
+  const lead = weekdayOf(`${month}-01`);
+  const length = Number(lastDay(month).slice(8));
+  return Math.ceil((lead + length) / 7);
+}
+
 /** The last day of a month: the day before the next one starts. */
 const lastDay = (month: Month) => shiftIsoDate(`${shiftMonth(month, 1)}-01`, -1);
 
