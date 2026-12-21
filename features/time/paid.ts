@@ -25,22 +25,27 @@ export type PaidResult = { ok: true } | { ok: false; reason: "notFound" | "forbi
 const markBy = (userId: string, paid: boolean, now: Date) =>
   paid ? { paidAt: now, paidById: userId } : { paidAt: null, paidById: null };
 
+/**
+ * Marks one finished block as paid, or takes the mark off. People mark their
+ * own blocks; an admin marks anyone's, as with a range, and is the one the
+ * mark remembers.
+ */
 export async function setEntryPaid(
   db: PrismaClient,
-  input: { userId: string; workspaceId: string; entryId: string; paid: boolean; now: Date },
+  input: { actor: { userId: string; isAdmin: boolean }; workspaceId: string; entryId: string; paid: boolean; now: Date },
 ): Promise<PaidResult> {
   const entry = await db.timeEntry.findFirst({
     where: { id: input.entryId, project: { workspaceId: input.workspaceId } },
     select: { id: true, userId: true, endedAt: true, paidAt: true },
   });
   if (!entry) return { ok: false, reason: "notFound" };
-  if (entry.userId !== input.userId) return { ok: false, reason: "forbidden" };
+  if (!input.actor.isAdmin && entry.userId !== input.actor.userId) return { ok: false, reason: "forbidden" };
   if (entry.endedAt === null) return { ok: false, reason: "running" };
 
   // Already marked (a double click): it keeps the date it was first marked on.
   if (input.paid && entry.paidAt) return { ok: true };
 
-  await db.timeEntry.update({ where: { id: entry.id }, data: markBy(input.userId, input.paid, input.now) });
+  await db.timeEntry.update({ where: { id: entry.id }, data: markBy(input.actor.userId, input.paid, input.now) });
   return { ok: true };
 }
 

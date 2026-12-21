@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { calendarDays, calendarKeyTarget, calendarWindow, monthDays, weekRows } from "@/features/metrics/calendar";
+import {
+  calendarDays,
+  calendarKeyTarget,
+  calendarWindow,
+  canMarkPaid,
+  monthDays,
+  weekRows,
+} from "@/features/metrics/calendar";
 
 describe("calendarWindow", () => {
   it("shows last month and this one, and nothing ahead of today", () => {
@@ -114,5 +121,23 @@ describe("calendarKeyTarget", () => {
 
   it("leaves any other key alone", () => {
     expect(calendarKeyTarget("2026-12-10", "Enter", window)).toBeNull();
+  });
+});
+
+describe("canMarkPaid", () => {
+  const block = { personId: "ana", endedAt: new Date("2026-12-10T13:00:00Z") };
+  const running = { personId: "ana", endedAt: null };
+
+  it("lets people mark their own finished blocks", () => {
+    expect(canMarkPaid(block, { id: "ana", isAdmin: false })).toBe(true);
+  });
+
+  it("keeps somebody else's blocks for admins", () => {
+    expect(canMarkPaid(block, { id: "beto", isAdmin: false })).toBe(false);
+    expect(canMarkPaid(block, { id: "beto", isAdmin: true })).toBe(true);
+  });
+
+  it("never marks the open timer", () => {
+    expect(canMarkPaid(running, { id: "ana", isAdmin: true })).toBe(false);
   });
 });

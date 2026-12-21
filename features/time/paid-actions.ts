@@ -30,12 +30,17 @@ function settle(result: PaidResult): ActionResult {
 }
 
 export async function setEntryPaidAction(entryId: string, paid: boolean): Promise<ActionResult> {
-  const { user, workspace } = await requireMember();
+  const { user, workspace, isAdmin } = await requireMember();
   const parsed = paidEntrySchema.safeParse({ entryId, paid });
   if (!parsed.success) return { error: "invalid" };
 
   return settle(
-    await setEntryPaid(prisma, { userId: user.id, workspaceId: workspace.id, ...parsed.data, now: new Date() }),
+    await setEntryPaid(prisma, {
+      actor: { userId: user.id, isAdmin },
+      workspaceId: workspace.id,
+      ...parsed.data,
+      now: new Date(),
+    }),
   );
 }
 

@@ -49,8 +49,8 @@ function block(
 const stored = (id: string) => db.prisma.timeEntry.findUniqueOrThrow({ where: { id } });
 
 describe("setEntryPaid", () => {
-  const mark = (entryId: string, paid = true, userId = ana, workspace = workspaceId) =>
-    setEntryPaid(db.prisma, { userId, workspaceId: workspace, entryId, paid, now });
+  const mark = (entryId: string, paid = true, userId = ana, workspace = workspaceId, isAdmin = false) =>
+    setEntryPaid(db.prisma, { actor: { userId, isAdmin }, workspaceId: workspace, entryId, paid, now });
 
   it("marks a finished block, remembering when and who", async () => {
     const entry = await block("2026-09-23T12:00:00Z", "2026-09-23T13:00:00Z");
@@ -95,11 +95,25 @@ describe("setEntryPaid", () => {
     expect((await stored(entry.id)).paidAt).toBeNull();
   });
 
-  it("refuses somebody else's block: only its owner marks it", async () => {
+  it("refuses somebody else's block to anyone but an admin", async () => {
     const entry = await block("2026-09-23T12:00:00Z", "2026-09-23T13:00:00Z");
 
     expect(await mark(entry.id, true, beto)).toEqual({ ok: false, reason: "forbidden" });
     expect((await stored(entry.id)).paidAt).toBeNull();
+  });
+
+  it("lets an admin mark anyone's block, as the one who marked it", async () => {
+    const entry = await block("2026-09-23T12:00:00Z", "2026-09-23T13:00:00Z");
+
+    expect(await mark(entry.id, true, beto, workspaceId, true)).toEqual({ ok: true });
+    expect(await stored(entry.id)).toMatchObject({ paidAt: now, paidById: beto });
+  });
+
+  it("lets an admin take the mark off anyone's block", async () => {
+    const entry = await block("2026-09-23T12:00:00Z", "2026-09-23T13:00:00Z", { paidAt: earlier, paidById: ana });
+
+    expect(await mark(entry.id, false, beto, workspaceId, true)).toEqual({ ok: true });
+    expect(await stored(entry.id)).toMatchObject({ paidAt: null, paidById: null });
   });
 
   it("doesn't find a block of another workspace, or one that's gone", async () => {
